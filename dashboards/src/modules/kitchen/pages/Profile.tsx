@@ -339,6 +339,12 @@ export function Profile() {
               {detectingGps ? 'Detecting GPS...' : 'Auto-Detect Current GPS Coordinates'}
             </button>
           </div>
+
+          {profile?.serviceRadiusKm && (
+            <div className="pt-2 text-xs text-white/40">
+              Delivery radius: {profile.serviceRadiusKm} km (set by admin)
+            </div>
+          )}
         </div>
 
         <div className="pt-4 border-t border-white/8 flex items-center justify-between">

@@ -4,7 +4,7 @@ import type { SavedAddress } from '../services/addressService';
 const MAX_SAVED_ADDRESSES = 3;
 
 interface SavedAddressPickerProps {
-  addresses: SavedAddress[];
+  addresses: (SavedAddress & { isDeliverable?: boolean; distanceKm?: number | null })[];
   selectedAddressId: string | null;
   isAddingNewAddress: boolean;
   editingAddressId: string | null;
@@ -48,14 +48,14 @@ export const SavedAddressPicker: React.FC<SavedAddressPickerProps> = ({
                 : 'border-[#122023]/15 bg-white'
             }`}
           >
-            <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+            <label className={`flex min-w-0 flex-1 gap-3 ${address.isDeliverable === false ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
               <input
                 type="radio"
                 name="saved-delivery-address"
                 value={address._id}
                 checked={selectedAddressId === address._id}
                 onChange={() => onSelect(address)}
-                disabled={isBusy}
+                disabled={isBusy || address.isDeliverable === false}
                 className="mt-0.5 accent-[#188D44]"
               />
               <span className="min-w-0 text-xs text-[#122023]">
@@ -75,6 +75,14 @@ export const SavedAddressPicker: React.FC<SavedAddressPickerProps> = ({
                     address.pincode,
                   ].filter(Boolean).join(', ')}
                 </span>
+                {address.isDeliverable === false && (
+                  <span className="mt-1.5 inline-flex items-center gap-1.5 rounded bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                    Outside delivery area
+                  </span>
+                )}
+                {address.distanceKm !== null && address.distanceKm !== undefined && (
+                  <span className="mt-1 block text-[#122023]/60">{address.distanceKm} km away</span>
+                )}
                 {address.customerPhone && (
                   <span className="mt-1 block text-[#122023]/60">{address.customerPhone}</span>
                 )}

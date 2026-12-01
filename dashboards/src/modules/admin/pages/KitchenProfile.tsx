@@ -188,7 +188,11 @@ export function KitchenProfile(): React.ReactElement {
     setError('');
     setNotice('');
     try {
-      await api.put('/api/kitchen/me', { address, location, serviceRadiusKm, isOpen });
+      await api.put('/api/kitchen/me', { address, location, isOpen });
+      // Admin-only: set service radius separately
+      if (serviceRadiusKm !== 5) {
+        await api.patch(`/api/kitchen/setServiceRadius/${data?.kitchenId || 'self'}`, { serviceRadiusKm });
+      }
       setNotice('Kitchen details saved.');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not save kitchen details.');
@@ -244,8 +248,19 @@ export function KitchenProfile(): React.ReactElement {
             </label>
           ))}
           <label className="block text-xs font-semibold text-white/60">
-            Service radius: {serviceRadiusKm} km
-            <input type="range" min="0.5" max="50" step="0.5" value={serviceRadiusKm} onChange={(event) => setServiceRadiusKm(Number(event.target.value))} className="mt-2 w-full accent-[#4EDBE2]" />
+            Delivery radius (km)
+            <div className="flex items-center gap-2 mt-2">
+              <input
+                type="number"
+                min="0.5"
+                max="50"
+                step="0.5"
+                value={serviceRadiusKm}
+                onChange={(event) => setServiceRadiusKm(Number(event.target.value))}
+                className="w-24 rounded border border-white/10 bg-[#080808] px-2 py-1 text-sm text-white"
+              />
+              <input type="range" min="0.5" max="50" step="0.5" value={serviceRadiusKm} onChange={(event) => setServiceRadiusKm(Number(event.target.value))} className="flex-1 accent-[#4EDBE2]" />
+            </div>
           </label>
           <label className="flex items-center justify-between rounded-lg border border-white/10 bg-[#080808] p-3 text-sm text-white/75">
             Accept new orders

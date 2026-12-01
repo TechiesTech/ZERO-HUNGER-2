@@ -70,6 +70,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
   const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<any[]>([]);
+  const [serviceRadiusKm, setServiceRadiusKm] = useState<number | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const isPaymentSuccessful = confirmedOrder?.paymentStatus?.toLowerCase() === 'success';
 
@@ -233,7 +234,8 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
         return;
       }
 
-      const checkout = await getCheckoutDetails();
+      const checkout = await getCheckoutDetails(selectedKitchenId);
+      setServiceRadiusKm(checkout.serviceRadiusKm);
       const addresses = (checkout.addresses ?? []).map((address) => ({
         _id: address._id || '',
         addressLine1: address.addressLine1 || '',
@@ -248,7 +250,9 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
         customerPhone: address.customerPhone || checkout.customer.phone || '',
         location: address.location || null,
         isDefault: Boolean(address.isDefault),
-      } satisfies SavedAddress));
+        isDeliverable: (address as any).isDeliverable ?? true,
+        distanceKm: (address as any).distanceKm ?? null,
+      } satisfies SavedAddress & { isDeliverable?: boolean; distanceKm?: number | null }));
       const defaultAddress = checkout.defaultAddress
         ? addresses.find((address) => address._id === checkout.defaultAddress?._id) || addresses[0]
         : addresses.find((address) => address.isDefault) || addresses[0];
@@ -333,7 +337,12 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       setConfirmedTokens(result.tokens);
       setCheckoutStep('CONFIRMED');
     } catch (error: unknown) {
-      setFormError(error instanceof Error ? error.message : 'Failed to place order. Please try again.');
+      const message = error instanceof Error ? error.message : 'Failed to place order. Please try again.';
+      if (message.includes('do not deliver to this address')) {
+        setFormError('Sorry, we do not deliver to this address yet. Please choose a different address.');
+      } else {
+        setFormError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -665,6 +674,11 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
                         />
                       </div>
 
+                      {serviceRadiusKm && (
+                        <div className="mb-3 rounded-lg bg-[#B9FF2C]/20 border border-[#188D44]/30 px-3 py-2 text-xs font-semibold text-[#188D44]">
+                          We deliver within {serviceRadiusKm} km of our kitchen
+                        </div>
+                      )}
                       <SavedAddressPicker
                         addresses={savedAddresses}
                         selectedAddressId={selectedAddressId}

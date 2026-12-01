@@ -110,6 +110,7 @@ export interface CheckoutDetailsResponse {
   };
   addresses: CheckoutDetailAddress[];
   defaultAddress: CheckoutDetailAddress | null;
+  serviceRadiusKm: number | null;
 }
 
 export interface MyOrderSummary {
@@ -156,8 +157,9 @@ export async function createOrder(orderData: CreateOrderRequest): Promise<OrderR
   return api.post<OrderResponse>('/api/orders/createOrder', orderData);
 }
 
-export async function getCheckoutDetails(): Promise<CheckoutDetailsResponse> {
-  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>('/api/orders/checkoutDetails');
+export async function getCheckoutDetails(kitchenId?: string): Promise<CheckoutDetailsResponse> {
+  const params = kitchenId ? { kitchenId } : {};
+  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>('/api/orders/checkoutDetails', { params });
   return response.data;
 }
 
