@@ -90,6 +90,7 @@ export interface KitchenProfile {
   _id?: string;
   user?: string;
   address?: string | KitchenDeliveryAddress;
+  serviceRadiusKm?: number;
   location?: {
     latitude: number;
     longitude: number;
