@@ -3,8 +3,9 @@ name: Deploy frontend to Hostinger
 on:
   push:
     branches: [main]
-    paths:
+      paths:
       - "frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
   workflow_dispatch:
 
 jobs:
@@ -33,5 +34,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
           local-dir: frontend/dist/
           server-dir: ./
