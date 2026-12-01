@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Bike, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface LoginScreenProps {
   onLoginSuccess: (identifier: string, password: string) => Promise<void>;
@@ -13,6 +14,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, onSwit
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+
+  // Track how long login has been running so we can show clearer status
+  useEffect(() => {
+    if (!loading) {
+      setElapsed(0);
+      return;
+    }
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const getStatusText = () => {
+    if (elapsed < 3) return 'Verifying credentials...';
+    if (elapsed < 10) return 'Connecting to server...';
+    return 'Server is waking up, please wait...';
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,13 +121,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, onSwit
           <button
             type="submit"
             disabled={loading}
-            className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-[#49E619]/20 transition-transform mt-2"
+            className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-[#49E619]/20 transition-transform mt-2 disabled:opacity-80"
           >
-            <span>{loading ? 'Signing In...' : 'Sign In'}</span>
+            <span>Sign In</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
       </div>
+
+      <LoadingOverlay isOpen={loading} message={getStatusText()} />
 
       {/* Switch to Register */}
       <div className="text-center pt-4">

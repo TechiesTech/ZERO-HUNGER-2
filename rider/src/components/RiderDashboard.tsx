@@ -1,10 +1,10 @@
 import React from 'react';
 import { HeaderBar } from './HeaderBar';
 import { StatusBanner } from './StatusBanner';
-import { MapView } from './MapView';
 import { AvailableOrders } from './AvailableOrders';
 import { ActiveDeliveryPanel } from './ActiveDeliveryPanel';
 import { DeliveryPhotoModal } from './DeliveryPhotoModal';
+import { LoadingOverlay } from './LoadingOverlay';
 import { ProfilePage } from './ProfilePage';
 import { EditProfilePage } from './EditProfilePage';
 import { SummaryPage } from './SummaryPage';
@@ -15,6 +15,17 @@ import { useOrders } from '../hooks/useOrders';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { getRoute } from '../services/routing';
+
+// Lazy-load the heavy MapLibre map so the dashboard shell renders instantly
+const MapView = React.lazy(() =>
+  import('./MapView').then((m) => ({ default: m.MapView }))
+);
+
+const MapFallback = () => (
+  <div className="w-full h-[52vh] min-h-80 bg-zinc-900 flex items-center justify-center">
+    <div className="w-8 h-8 border-2 border-[#49E619]/30 border-t-[#49E619] rounded-full animate-spin" />
+  </div>
+);
 
 export const RiderDashboard: React.FC = () => {
   // State from context
@@ -40,6 +51,8 @@ export const RiderDashboard: React.FC = () => {
   // Local state
   const [showPhotoModal, setShowPhotoModal] = React.useState(false);
   const [photoSubmitting, setPhotoSubmitting] = React.useState(false);
+  const [deliveryError, setDeliveryError] = React.useState<string | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [showMenu, setShowMenu] = React.useState(false);
   const [currentView, setCurrentView] = React.useState<'dashboard' | 'profile' | 'editProfile' | 'summary'>('dashboard');
   const [estimatedEta, setEstimatedEta] = React.useState<number | null>(null);
@@ -112,12 +125,13 @@ export const RiderDashboard: React.FC = () => {
   const handleCompleteDelivery = async (photoFile: File, otp: string) => {
     setPhotoSubmitting(true);
     setBannerMessage(null);
+    setDeliveryError(null);
     try {
       await markDelivered(photoFile, otp);
       setShowPhotoModal(false);
-      setBannerMessage({ type: 'info', message: 'Delivery completed successfully! Great job.' });
+      setBannerMessage({ type: 'success', message: 'Delivery completed successfully! Great job.' });
     } catch (err: any) {
-      setBannerMessage({ type: 'error', message: err.message });
+      setDeliveryError(err.message || 'Delivery failed. Please try again.');
     } finally {
       setPhotoSubmitting(false);
     }
@@ -128,7 +142,12 @@ export const RiderDashboard: React.FC = () => {
       setBannerMessage({ type: 'warning', message: 'Finish active delivery before logging out' });
       return;
     }
-    await logout();
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const handleMenuClick = () => {
@@ -244,13 +263,15 @@ export const RiderDashboard: React.FC = () => {
 
       {/* Fixed Map - doesn't scroll */}
       <div className="shrink-0">
-        <MapView
-          riderCoords={lastCoords}
-          gpsError={gpsError}
-          kitchenCoords={getKitchenCoords()}
-          customerCoords={getCustomerCoords()}
-          statusText={getMapStatusText()}
-        />
+        <React.Suspense fallback={<MapFallback />}>
+          <MapView
+            riderCoords={lastCoords}
+            gpsError={gpsError}
+            kitchenCoords={getKitchenCoords()}
+            customerCoords={getCustomerCoords()}
+            statusText={getMapStatusText()}
+          />
+        </React.Suspense>
       </div>
 
       {/* Scrollable Orders Section */}
@@ -259,7 +280,7 @@ export const RiderDashboard: React.FC = () => {
           delivery={activeDelivery}
           onMarkPickedUp={handleMarkPickedUp}
           onReleaseOrder={handleReleaseOrder}
-          onOpenDeliveryProof={() => setShowPhotoModal(true)}
+          onOpenDeliveryProof={() => { setDeliveryError(null); setShowPhotoModal(true); }}
           isLoading={isDeliveryLoading}
           etaMinutes={estimatedEta}
         />
@@ -283,11 +304,19 @@ export const RiderDashboard: React.FC = () => {
         <DeliveryPhotoModal
           orderNumber={activeDelivery.orderNumber}
           isOpen={showPhotoModal}
-          onClose={() => setShowPhotoModal(false)}
+          onClose={() => { setShowPhotoModal(false); setDeliveryError(null); }}
           onSubmit={handleCompleteDelivery}
           isSubmitting={photoSubmitting}
+          error={deliveryError}
+          onErrorClear={() => setDeliveryError(null)}
         />
       )}
+
+      {/* Center-screen loading for order actions and logout */}
+      <LoadingOverlay
+        isOpen={isDeliveryLoading || isLoggingOut}
+        message={isLoggingOut ? 'Signing out...' : 'Updating delivery...'}
+      />
 
       {/* Menu Side Panel */}
       <>

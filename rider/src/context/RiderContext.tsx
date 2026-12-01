@@ -10,8 +10,8 @@ interface RiderContextType {
   setAvailableOrders: (orders: AvailableOrder[]) => void;
   activeDelivery: ActiveDelivery | null;
   setActiveDelivery: (delivery: ActiveDelivery | null) => void;
-  bannerMessage: { type: 'warning' | 'error' | 'info'; message: string } | null;
-  setBannerMessage: (message: { type: 'warning' | 'error' | 'info'; message: string } | null) => void;
+  bannerMessage: { type: 'warning' | 'error' | 'info' | 'success'; message: string } | null;
+  setBannerMessage: (message: { type: 'warning' | 'error' | 'info' | 'success'; message: string } | null) => void;
 }
 
 const RiderContext = createContext<RiderContextType | undefined>(undefined);
@@ -28,7 +28,7 @@ export const RiderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [availableOrders, setAvailableOrders] = useState<AvailableOrder[]>([]);
   const [activeDelivery, setActiveDelivery] = useState<ActiveDelivery | null>(null);
   const [bannerMessage, setBannerMessage] = useState<{
-    type: 'warning' | 'error' | 'info';
+    type: 'warning' | 'error' | 'info' | 'success';
     message: string;
   } | null>(null);
 

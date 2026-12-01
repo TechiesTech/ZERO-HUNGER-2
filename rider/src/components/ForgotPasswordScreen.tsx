@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, ArrowLeft, KeyRound } from 'lucide-react';
 import { riderService } from '../services/riderService';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface ForgotPasswordScreenProps {
   onBack: () => void;
@@ -79,10 +80,12 @@ export const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = ({ onBa
             disabled={loading}
             className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl transition-transform disabled:opacity-50"
           >
-            {loading ? 'Sending...' : 'Send Otp'}
+            Send Otp
           </button>
         </form>
       </div>
+
+      <LoadingOverlay isOpen={loading} message="Sending reset code..." />
     </div>
   );
 };

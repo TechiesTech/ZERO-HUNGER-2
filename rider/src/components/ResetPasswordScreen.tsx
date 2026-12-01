@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, ArrowLeft, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { riderService } from '../services/riderService';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface ResetPasswordScreenProps {
   email: string;
@@ -175,7 +176,7 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ email,
             disabled={loading || code.length !== 6}
             className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Resetting...' : 'Reset Password'}
+            Reset Password
           </button>
         </form>
 
@@ -190,6 +191,8 @@ export const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ email,
           </button>
         </div>
       </div>
+
+      <LoadingOverlay isOpen={loading} message="Resetting your password..." />
     </div>
   );
 };

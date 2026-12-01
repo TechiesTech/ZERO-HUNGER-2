@@ -1,8 +1,8 @@
 import React from 'react';
-import { AlertTriangle, WifiOff, MapPinOff, Clock } from 'lucide-react';
+import { AlertTriangle, WifiOff, Clock, CheckCircle2 } from 'lucide-react';
 
 interface StatusBannerProps {
-  type: 'warning' | 'error' | 'info';
+  type: 'warning' | 'error' | 'info' | 'success';
   message: string;
   onDismiss?: () => void;
 }
@@ -12,12 +12,14 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({ type, message, onDis
     warning: 'bg-amber-500/15 border-amber-500/30 text-amber-300',
     error: 'bg-rose-500/15 border-rose-500/30 text-rose-300',
     info: 'bg-sky-500/15 border-sky-500/30 text-sky-300',
+    success: 'bg-[#49E619]/15 border-[#49E619]/40 text-[#49E619]',
   }[type];
 
   const Icon = {
     warning: AlertTriangle,
     error: WifiOff,
     info: Clock,
+    success: CheckCircle2,
   }[type];
 
   return (

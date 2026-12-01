@@ -3,6 +3,7 @@ import { Bike, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { riderService } from '../services/riderService';
 import type { VehicleType } from '../types/rider';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface RegisterScreenProps {
   onBackToLogin: () => void;
@@ -150,9 +151,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onBackToLogin, o
           disabled={loading}
           className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl mt-4 shadow-lg shadow-[#49E619]/20"
         >
-          {loading ? 'Submitting...' : 'Submit Registration'}
+          Submit Registration
         </button>
       </form>
+
+      <LoadingOverlay isOpen={loading} message="Creating your account..." />
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { riderService } from '../services/riderService';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface ChangePasswordScreenProps {
   onBack: () => void;
@@ -141,11 +142,13 @@ export const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ onBa
               disabled={loading}
               className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl transition-transform disabled:opacity-50"
             >
-              {loading ? 'Changing...' : 'Change Password'}
+              Change Password
             </button>
           </form>
         </div>
       </div>
+
+      <LoadingOverlay isOpen={loading} message="Updating your password..." />
     </div>
   );
 };

@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
-import { Camera, X, Check, Image as ImageIcon, RefreshCw } from 'lucide-react';
+import React, { useRef, useState, useEffect } from 'react';
+import { Camera, X, Check, RefreshCw, AlertCircle } from 'lucide-react';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface DeliveryPhotoModalProps {
   orderNumber: string;
@@ -7,6 +8,8 @@ interface DeliveryPhotoModalProps {
   onClose: () => void;
   onSubmit: (file: File, otp: string) => void;
   isSubmitting?: boolean;
+  error?: string | null;
+  onErrorClear?: () => void;
 }
 
 export const DeliveryPhotoModal: React.FC<DeliveryPhotoModalProps> = ({
@@ -15,11 +18,19 @@ export const DeliveryPhotoModal: React.FC<DeliveryPhotoModalProps> = ({
   onClose,
   onSubmit,
   isSubmitting,
+  error,
+  onErrorClear,
 }) => {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Clear error when user edits OTP or retakes photo
+  useEffect(() => {
+    if (error && onErrorClear) onErrorClear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otp, photoFile]);
 
   if (!isOpen) return null;
 
@@ -139,6 +150,14 @@ export const DeliveryPhotoModal: React.FC<DeliveryPhotoModalProps> = ({
           <p className="text-xs text-zinc-500 text-center mt-3">Ask customer for the 4-digit code</p>
         </div>
 
+        {/* Error / Success feedback */}
+        {error && (
+          <div className="flex items-center gap-2.5 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-2xl">
+            <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
+            <p className="text-xs font-semibold text-rose-300 flex-1">{error}</p>
+          </div>
+        )}
+
         {/* Bottom Actions */}
         <button
           onClick={handleConfirm}
@@ -150,9 +169,15 @@ export const DeliveryPhotoModal: React.FC<DeliveryPhotoModalProps> = ({
           }`}
         >
           <Check className="w-5 h-5" />
-          <span>{isSubmitting ? 'UPLOADING...' : 'CONFIRM DELIVERY'}</span>
+          <span>CONFIRM DELIVERY</span>
         </button>
       </div>
+
+      <LoadingOverlay
+        isOpen={Boolean(isSubmitting)}
+        message="Submitting delivery proof..."
+        zIndex={60}
+      />
     </div>
   );
 };

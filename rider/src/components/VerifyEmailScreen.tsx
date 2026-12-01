@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Mail, ArrowLeft, RefreshCw } from 'lucide-react';
 import { riderService } from '../services/riderService';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { LoadingOverlay } from './LoadingOverlay';
 
 interface VerifyEmailScreenProps {
   email: string;
@@ -119,7 +120,7 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({ email, onV
             disabled={loading || code.length !== 6}
             className="w-full h-14 bg-[#49E619] hover:bg-[#3ED016] active:scale-98 text-zinc-950 font-black text-sm rounded-xl transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Verifying...' : 'Verify Email'}
+            Verify Email
           </button>
         </form>
 
@@ -134,6 +135,8 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({ email, onV
           </button>
         </div>
       </div>
+
+      <LoadingOverlay isOpen={loading} message="Verifying your email..." />
     </div>
   );
 };

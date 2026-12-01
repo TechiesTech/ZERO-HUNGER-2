@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Save } from 'lucide-react';
+import { LoadingOverlay } from './LoadingOverlay';
 import type { RiderUser, VehicleType } from '../types/rider';
 
 interface EditProfilePageProps {
@@ -59,7 +60,7 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onBack, 
             className="h-10 px-4 rounded-xl bg-[#49E619] hover:bg-[#3ED016] text-zinc-950 font-bold text-sm flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Saving...' : 'Save'}</span>
+            <span>Save</span>
           </button>
         </div>
       </header>
@@ -123,6 +124,8 @@ export const EditProfilePage: React.FC<EditProfilePageProps> = ({ user, onBack, 
           />
         </div>
       </div>
+
+      <LoadingOverlay isOpen={isSaving} message="Saving your profile..." />
     </div>
   );
 };
