@@ -30,13 +30,12 @@ jobs:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
 
       - name: Upload to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: burnett01/rsync-deployments@7.0.1
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: frontend/dist/
-          server-dir: ./
-          timeout: 120000
+          switches: -avzr
+          path: frontend/dist/
+          remote_path: /home/u806087934/domains/hungerfreeworld.org/public_html/
+          remote_host: ${{ secrets.SSH_HOST }}
+          remote_port: 65002
+          remote_user: ${{ secrets.SSH_USER }}
+          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
