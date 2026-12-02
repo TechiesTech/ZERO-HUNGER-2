@@ -77,8 +77,14 @@ export const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpay
       razorpay.payments.fetch(razorpayPaymentId),
     ]);
   } catch (error) {
-    console.error('Razorpay fetch failed:', error);
-    throw new AppError('Could not fetch payment details', 502);
+    const statusCode = Number(error?.statusCode) || null;
+    const code = error?.error?.code || null;
+    const description = statusCode === 401 || statusCode === 403
+      ? 'Razorpay rejected the server credentials. Check that the backend key ID and secret are a matching pair for the same mode as Checkout.'
+      : 'Razorpay could not retrieve the order or payment details.';
+
+    console.error('Razorpay payment verification lookup failed:', { statusCode, code, description });
+    throw new AppError(description, 502);
   }
 
   // 3) Make sure everything matches
@@ -117,7 +123,6 @@ export const savePayment = async (orderId, paymentData) => {
       gatewayName: paymentData.gatewayName,
       gatewayOrderId: paymentData.gatewayOrderId,
       transactionReference: paymentData.transactionReference,
-      gatewayResponse: paymentData,
       paidAt: paymentData.paidAt,
     });
   } catch (error) {

@@ -15,7 +15,6 @@ const paymentSchema = new Schema(
     gatewayName: { type: String, trim: true, default: '' },
     gatewayOrderId: { type: String, trim: true, default: '' },
     transactionReference: { type: String, trim: true, default: '' },
-    gatewayResponse: { type: Schema.Types.Mixed, default: null },
     paidAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false }
