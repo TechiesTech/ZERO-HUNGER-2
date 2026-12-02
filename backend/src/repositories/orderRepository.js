@@ -76,6 +76,29 @@ const createOrder = async (orderData, orderItems) => {
     }
 };
 
+const getOrderForPayment = (orderId, customerId) =>
+    Order.findOne({ _id: orderId, customerId, isDeleted: false })
+        .select('_id customerId totalAmountInr paymentStatus paymentId paymentMethod customerMealStatus orderNumber kitchenId createdAt')
+        .lean();
+
+const completeOrderPayment = (orderId, customerId, paymentId, paymentMethod) =>
+    Order.findOneAndUpdate(
+        {
+            _id: orderId,
+            customerId,
+            isDeleted: false,
+            $or: [
+                { paymentStatus: 'pending' },
+                { paymentStatus: 'success', paymentId },
+            ],
+        },
+        { $set: { paymentStatus: 'success', paymentMethod, paymentId } },
+        { new: true, runValidators: true }
+    ).lean();
+
+const getOrderItems = (orderId) =>
+    OrderItem.find({ orderId }).select('productName quantity').lean();
+
 // Orders of one customer with items and delivery address, newest first
 const getMyOrders = async (customerId, skip, limit) => {
     const [result] = await Order.aggregate([
@@ -369,4 +392,7 @@ export {
     getAllOrders,
     getOrderById,
     getOrderStats,
+    getOrderForPayment,
+    completeOrderPayment,
+    getOrderItems,
 };

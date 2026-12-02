@@ -5,7 +5,12 @@ const orderSchema = new mongoose.Schema(
     orderNumber: { type: String, required: true, unique: true, uppercase: true, trim: true },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     addressId: { type: mongoose.Schema.Types.ObjectId, ref: 'Address', required: true },
-    paymentMethod: { type: String, enum: ['upi', 'card', 'netbanking'], required: true },
+    paymentMethod: {
+      type: String,
+      enum: ['pending', 'upi', 'card', 'netbanking', 'wallet', 'emi', 'paylater'],
+      default: 'pending',
+      required: true,
+    },
     paymentStatus: { type: String, enum: ['pending', 'success', 'failed'], default: 'pending' },
     paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
     totalAmountInr: { type: Number, required: true, min: 0 },

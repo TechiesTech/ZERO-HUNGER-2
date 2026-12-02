@@ -58,7 +58,6 @@ export interface Order {
 
 export interface CreateOrderRequest {
   addressId: string;
-  paymentMethod: 'upi' | 'card' | 'netbanking';
   items: Array<{ mealId: string; quantity: number }>;
 }
 
@@ -158,8 +157,8 @@ export async function createOrder(orderData: CreateOrderRequest): Promise<OrderR
 }
 
 export async function getCheckoutDetails(kitchenId?: string): Promise<CheckoutDetailsResponse> {
-  const params = kitchenId ? { kitchenId } : {};
-  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>('/api/orders/checkoutDetails', { params });
+  const query = kitchenId ? `?kitchenId=${encodeURIComponent(kitchenId)}` : '';
+  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>(`/api/orders/checkoutDetails${query}`);
   return response.data;
 }
 
