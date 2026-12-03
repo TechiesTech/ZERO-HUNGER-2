@@ -29,7 +29,7 @@ jobs:
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
 
-          name: Upload to Hostinger
+      - name: Upload to Hostinger
         uses: burnett01/rsync-deployments@7.0.1
         with:
           switches: -avzr
@@ -38,13 +38,4 @@ jobs:
           remote_host: 217.21.84.10
           remote_port: 65002
           remote_user: u806087934
-          remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
-        uses: burnett01/rsync-deployments@7.0.1
-        with:
-          switches: -avzr
-          path: frontend/dist/
-          remote_path: /home/u806087934/domains/hungerfreeworld.org/public_html/
-          remote_host: ${{ secrets.SSH_HOST }}
-          remote_port: 65002
-          remote_user: ${{ secrets.SSH_USER }}
           remote_key: ${{ secrets.SSH_PRIVATE_KEY }}
