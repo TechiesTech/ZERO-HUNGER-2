@@ -11,7 +11,8 @@ import authRoutes from './routes/authRoutes.js';
 import AppError from './utils/appError.js';
 import kitchenRoutes from './routes/kitchenRoutes.js';
 import userRoutes from './routes/userRoutes.js';
-import addressRoutes from './routes/addressRoutes.js'
+import addressRoutes from './routes/addressRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 import { isAllowedOrigin } from './config/origins.js';
 
 const app = express();
@@ -49,7 +50,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/riders', riderRoutes);
 app.use('/api/kitchen', kitchenRoutes);
-app.use('/api/addresses', addressRoutes)
+app.use('/api/addresses', addressRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // 404 & Centralized Error Handlers
 app.use(notFoundHandler);

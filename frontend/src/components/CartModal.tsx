@@ -12,6 +12,7 @@ import {
   updateAddress,
 } from '../services/addressService';
 import { getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
+import { createRazorpayOrder, openRazorpayCheckout, verifyPayment } from '../services/paymentService';
 import AddressSection from './AddressSection';
 import LocationPicker from './LocationPicker';
 import { SavedAddressPicker } from './SavedAddressPicker';
@@ -46,6 +47,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
     removeFromCart,
     clearCart,
     placeOrder,
+    completeOrderPayment,
   } = useMealProgram();
 
   const [kitchens, setKitchens] = useState<Kitchen[]>([]);
@@ -67,7 +69,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [addressActionLoading, setAddressActionLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
+  const [razorpayLoading, setRazorpayLoading] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<any[]>([]);
   const [serviceRadiusKm, setServiceRadiusKm] = useState<number | null>(null);
@@ -325,17 +327,49 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       }
 
       if (!addressId) throw new Error('Could not save your delivery address. Please try again.');
-      const result = await placeOrder({
-        addressId,
-        customerName: customerName.trim(),
-        customerEmail: customerEmail.trim(),
-        customerPhone: customerPhone.trim(),
-        deliveryAddress,
-        paymentMethod,
-      });
-      setConfirmedOrder(result.order);
-      setConfirmedTokens(result.tokens);
-      setCheckoutStep('CONFIRMED');
+
+      // Place the order first to get the internal orderId
+      let result;
+      try {
+        result = await placeOrder({
+          addressId,
+          customerName: customerName.trim(),
+          customerEmail: customerEmail.trim(),
+          customerPhone: customerPhone.trim(),
+          deliveryAddress,
+        });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Failed to place order. Please try again.';
+        setFormError(`Order failed: ${message}`);
+        setSubmitting(false);
+        return;
+      }
+
+      const internalOrderId = result.order.id;
+
+      // Create Razorpay order
+      setRazorpayLoading(true);
+      try {
+        const razorpayOrder = await createRazorpayOrder(internalOrderId);
+        const checkoutResponse = await openRazorpayCheckout(razorpayOrder, {
+          name: customerName.trim(),
+          email: customerEmail.trim(),
+          contact: customerPhone.trim(),
+        });
+        await verifyPayment({ ...checkoutResponse, orderId: internalOrderId });
+        completeOrderPayment(internalOrderId);
+        setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
+        setConfirmedTokens(result.tokens);
+        setCheckoutStep('CONFIRMED');
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Payment could not be completed. Please try again.';
+        setFormError(message);
+        setRazorpayLoading(false);
+        setSubmitting(false);
+        return;
+      }
+      setRazorpayLoading(false);
+      setSubmitting(false);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Failed to place order. Please try again.';
       if (message.includes('do not deliver to this address')) {
@@ -343,8 +377,9 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       } else {
         setFormError(message);
       }
+      setRazorpayLoading(false);
     } finally {
-      setSubmitting(false);
+      if (!razorpayLoading) setSubmitting(false);
     }
   };
 
@@ -675,7 +710,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
                       </div>
 
                       {serviceRadiusKm && (
-                        <div className="mb-3 rounded-lg bg-[#B9FF2C]/20 border border-[#188D44]/30 px-3 py-2 text-xs font-semibold text-[#188D44]">
+                        <div className="mb-3 rounded-lg bg-brand-lime/20 border border-brand-emerald/30 px-3 py-2 text-xs font-semibold text-brand-emerald">
                           We deliver within {serviceRadiusKm} km of our kitchen
                         </div>
                       )}
@@ -726,40 +761,22 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
                         </>
                       )}
 
-                      <div>
-                        <label className="mb-1 block text-[11px] font-mono-tabular uppercase text-[#122023]/70">
-                          Payment Method
-                        </label>
-                        <div className="grid grid-cols-3 gap-2">
-                          {(['UPI', 'CARD', 'NET_BANKING'] as const).map((method) => (
-                            <button
-                              key={method}
-                              type="button"
-                              onClick={() => setPaymentMethod(method)}
-                              className={`rounded-[6px] border py-2 text-[11px] font-mono-tabular font-bold ${
-                                paymentMethod === method
-                                  ? 'border-[#122023] bg-[#122023] text-white'
-                                  : 'border-[#122023]/20 bg-white text-[#122023]/70'
-                              }`}
-                            >
-                              {method.replace('_', ' ')}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      <p className="rounded-lg bg-brand-lime/20 border border-brand-emerald/30 px-3 py-2 text-xs font-semibold text-brand-emerald">
+                        Secure payment via Razorpay. Choose UPI apps like PhonePe or Google Pay, cards, net banking, wallets, and other available methods in checkout.
+                      </p>
 
                       {formError && <p role="alert" className="text-xs font-semibold text-red-600">{formError}</p>}
 
                       <button
                         type="submit"
-                        disabled={submitting || addressActionLoading || Boolean(editingAddressId) || !deliveryLocation || cart.some((item) => !item.product.isAvailable)}
+                        disabled={submitting || razorpayLoading || addressActionLoading || Boolean(editingAddressId) || !deliveryLocation || cart.some((item) => !item.product.isAvailable)}
                         className="w-full py-4 px-5 rounded-[10px] bg-[#49E619] hover:bg-[#3cd110] text-[#080808] font-mono-tabular text-xs font-bold uppercase tracking-widest inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {cart.some((item) => !item.product.isAvailable)
                           ? 'SOLD OUT ITEM IN CART'
-                          : submitting
-                            ? 'Processing...'
-                            : `PLACE ORDER ₹${cartTotalInr}`}
+                          : submitting || razorpayLoading
+                            ? 'Opening payment...'
+                            : `PAY ₹${cartTotalInr}`}
                       </button>
                     </form>
                   )}

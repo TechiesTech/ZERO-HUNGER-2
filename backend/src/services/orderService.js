@@ -56,8 +56,7 @@ const createOrder = async (user, body) => {
     const orderData = {
         customerId: user._id,
         addressId: address._id,
-        paymentMethod: body.paymentMethod,
-        paymentStatus: 'success',
+        paymentStatus: 'pending',
         kitchenId,
         totalAmountInr: orderItems.reduce((sum, item) => sum + item.totalPriceInr, 0),
         sponsoredMealsCount: orderItems.reduce((sum, item) => sum + item.sponsoredChildMeals, 0),
@@ -73,15 +72,34 @@ const createOrder = async (user, body) => {
             const { deliveryOtp, deliveryOtpAttempts, ...safeOrder } = order;
             const created = { ...safeOrder, items };
 
-            // 6. Tell this order's kitchen (and admins) at once. Runs only after the order and items are saved
-            notifyNewOrder(created);
-
             return created;
         } catch (error) {
             if (error.code !== 11000) throw error;
         }
     }
     throw new AppError('Could not create the order, please try again', 409);
+};
+
+const completeOrderPayment = async (orderId, customerId, payment) => {
+    const currentOrder = await orderRepository.getOrderForPayment(orderId, customerId);
+    if (!currentOrder) throw new AppError('Order not found', 404);
+    if (currentOrder.paymentStatus === 'success' && String(currentOrder.paymentId) !== String(payment._id)) {
+        throw new AppError('This order has already been paid', 409);
+    }
+
+    const order = await orderRepository.completeOrderPayment(
+        orderId,
+        customerId,
+        payment._id,
+        payment.method
+    );
+    if (!order) throw new AppError('Could not confirm payment for this order', 409);
+
+    if (currentOrder.paymentStatus !== 'success') {
+        const items = await orderRepository.getOrderItems(orderId);
+        notifyNewOrder({ ...order, items });
+    }
+    return order;
 };
 
 const getCheckoutDetails = async (user, { kitchenId } = {}) => {
@@ -298,6 +316,7 @@ const getOrderStats = async () => {
 
 export {
     createOrder,
+    completeOrderPayment,
     getCheckoutDetails,
     getMyOrders,
     reverseGeocode,

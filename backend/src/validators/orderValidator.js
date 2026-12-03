@@ -3,7 +3,6 @@ import Joi from 'joi';
 const createOrderSchema = Joi.object({
     // The customer picks one of the saved addresses
     addressId: Joi.string().trim().lowercase().hex().length(24).required(),
-    paymentMethod: Joi.string().trim().lowercase().valid('upi', 'card', 'netbanking').required(),
     items: Joi.array()
         .items(
             Joi.object({
