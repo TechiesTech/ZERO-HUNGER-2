@@ -107,23 +107,29 @@ export default function AddressSection({
           latitude: Number(coords.latitude.toFixed(6)),
           longitude: Number(coords.longitude.toFixed(6)),
         };
+        const accuracyMessage = coords.accuracy > 100
+          ? `GPS accuracy is about ${Math.round(coords.accuracy)} m. Adjust the pin if needed.`
+          : '';
         onChange({ ...value, location: point });
-        if (coords.accuracy > 100) {
-          setMessage(`GPS accuracy is about ${Math.round(coords.accuracy)} m. Adjust the pin if needed.`);
-        }
         try {
           const response = await reverseGeocode(point);
           if (requestId !== locationRequestId.current) return;
           if (response.data.address) {
-            if (!confirmGeocodedLocation(response.data.address)) {
-              onChange({ ...value, location: null });
-              setMessage('Pin not confirmed. Choose a location that matches the typed city or PIN code.');
-              return;
-            }
             onChange({
-              address: applyAddress(response.data.address, true),
+              address: applyAddress(response.data.address),
               location: point,
             });
+            setMessage([
+              response.data.address.formatted
+                ? `Address detected: ${response.data.address.formatted}`
+                : 'Address detected. Review the fields below.',
+              accuracyMessage,
+            ].filter(Boolean).join(' '));
+          } else {
+            setMessage([
+              'GPS point selected, but no address was found. Adjust the pin or enter the address manually.',
+              accuracyMessage,
+            ].filter(Boolean).join(' '));
           }
         } catch (error) {
           if (requestId === locationRequestId.current) {

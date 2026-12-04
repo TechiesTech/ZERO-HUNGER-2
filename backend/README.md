@@ -87,6 +87,14 @@ npm run dev
 # Health check: http://localhost:5000/health
 ```
 
+## Reverse geocoding
+
+Reverse geocoding uses Photon by default. To use Google Geocoding API results,
+set `GEOCODER_PROVIDER=google` and `GOOGLE_GEOCODING_API_KEY` in the backend
+environment. Enable the Geocoding API and billing for that key, keep it
+server-side, and restart the backend after configuring it. The API response
+and saved address schema do not change.
+
 ## Unified Authentication
 
 Admin, kitchen, rider, and customer accounts use the shared `users` collection
