@@ -58,14 +58,11 @@ export default function AddressSection({
     if (!location) setMessage('Address changed. Confirm its delivery pin again.');
   };
 
-  const applyAddress = (found: Partial<DeliveryAddress>, preserveAddressLine = false) => {
+  const applyAddress = (found: Partial<DeliveryAddress>) => {
     const address = { ...value.address };
     for (const [field] of addressFields) {
       const text = found[field];
-      if (typeof text === 'string' && text.trim()) address[field] = text;
-    }
-    if (preserveAddressLine && value.address.addressLine1) {
-      address.addressLine1 = value.address.addressLine1;
+      if (typeof text === 'string') address[field] = text;
     }
     return address;
   };
@@ -171,7 +168,7 @@ export default function AddressSection({
           return;
         }
         onChange({
-          address: applyAddress(response.data.address, true),
+          address: applyAddress(response.data.address),
           location,
         });
       }

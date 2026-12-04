@@ -11,8 +11,14 @@ import {
   type SavedAddress,
   updateAddress,
 } from '../services/addressService';
-import { getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
-import { createRazorpayOrder, openRazorpayCheckout, verifyPayment } from '../services/paymentService';
+import { cancelOrder, getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
+import {
+  createRazorpayOrder,
+  openRazorpayCheckout,
+  RazorpayCheckoutError,
+  type RazorpayCheckoutResponse,
+  verifyPayment,
+} from '../services/paymentService';
 import AddressSection from './AddressSection';
 import LocationPicker from './LocationPicker';
 import { SavedAddressPicker } from './SavedAddressPicker';
@@ -351,11 +357,21 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       setRazorpayLoading(true);
       try {
         const razorpayOrder = await createRazorpayOrder(internalOrderId);
-        const checkoutResponse = await openRazorpayCheckout(razorpayOrder, {
-          name: customerName.trim(),
-          email: customerEmail.trim(),
-          contact: customerPhone.trim(),
-        });
+        let checkoutResponse: RazorpayCheckoutResponse;
+        try {
+          checkoutResponse = await openRazorpayCheckout(razorpayOrder, {
+            name: customerName.trim(),
+            email: customerEmail.trim(),
+            contact: customerPhone.trim(),
+          });
+        } catch (error: unknown) {
+          if (error instanceof RazorpayCheckoutError) {
+            const orderNumber = result.order.orderNumber;
+            if (!orderNumber) throw new Error('Could not cancel the unpaid order because its order number is missing.');
+            await cancelOrder(orderNumber);
+          }
+          throw error;
+        }
         await verifyPayment({ ...checkoutResponse, orderId: internalOrderId });
         completeOrderPayment(internalOrderId);
         setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });

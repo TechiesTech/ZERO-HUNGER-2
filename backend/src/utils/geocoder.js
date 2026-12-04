@@ -89,12 +89,23 @@ const photonLabel = (p = {}) => {
     ]).join(', ');
 };
 
-const googleAddress = (result = {}) => {
+const googleAddress = (result = {}, results = [result]) => {
     const components = Array.isArray(result.address_components) ? result.address_components : [];
     const component = (...types) =>
         components.find(({ types: componentTypes = [] }) =>
             types.some((type) => componentTypes.includes(type))
         )?.long_name || '';
+    const landmarkComponent = results
+        .flatMap(({ address_components: addressComponents = [] }) => addressComponents)
+        .find(({ types: componentTypes = [] }) =>
+            componentTypes.includes('point_of_interest') || componentTypes.includes('establishment')
+        );
+    const landmarkResult = results.find(({ types: resultTypes = [] }) =>
+        resultTypes.includes('point_of_interest') || resultTypes.includes('establishment')
+    );
+    const landmark = landmarkComponent?.long_name
+        || landmarkResult?.formatted_address?.split(',')[0]?.trim()
+        || '';
     const streetAddress = [component('street_number'), component('route')].filter(Boolean).join(' ');
 
     return {
@@ -105,7 +116,7 @@ const googleAddress = (result = {}) => {
             component('sublocality_level_1'),
             component('sublocality'),
         ]).join(', '),
-        landmark: component('point_of_interest') || component('establishment'),
+        landmark,
         city: component('locality') || component('postal_town') || component('administrative_area_level_3') || '',
         state: component('administrative_area_level_1'),
         pincode: component('postal_code'),
@@ -130,13 +141,13 @@ const googleReverseGeocode = async ({ latitude, longitude }) => {
 
     const result = data.results?.[0];
     if (!result) return null;
-    return { ...googleAddress(result), formatted: result.formatted_address || '' };
+    return { ...googleAddress(result, data.results), formatted: result.formatted_address || '' };
 };
 
 // { latitude, longitude } -> address, or null
 const reverseGeocode = async ({ latitude, longitude }) => {
     const provider = (process.env.GEOCODER_PROVIDER || 'photon').trim().toLowerCase();
-    const key = `rev:${provider}:${Number(latitude).toFixed(5)},${Number(longitude).toFixed(5)}`;
+    const key = `rev:${provider}:${Number(latitude).toFixed(6)},${Number(longitude).toFixed(6)}`;
     return cached(key, async () => {
         if (provider === 'google') return googleReverseGeocode({ latitude, longitude });
         if (provider !== 'photon') throw new AppError('GEOCODER_PROVIDER must be "photon" or "google"', 500);

@@ -88,7 +88,7 @@ const completeOrderPayment = (orderId, customerId, paymentId, paymentMethod) =>
             customerId,
             isDeleted: false,
             $or: [
-                { paymentStatus: 'pending' },
+                { paymentStatus: 'pending', customerMealStatus: 'confirmed' },
                 { paymentStatus: 'success', paymentId },
             ],
         },
