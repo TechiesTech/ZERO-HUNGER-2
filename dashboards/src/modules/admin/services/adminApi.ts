@@ -10,6 +10,7 @@ export interface KitchenSummary {
 export interface KitchenListItem extends KitchenSummary {
   email: string;
   phone: string;
+  serviceRadiusKm?: number;
   address?: string | {
     addressLine1?: string;
     addressLine2?: string;
@@ -94,6 +95,14 @@ export function getActiveKitchens() {
 
 export function getKitchens(query: URLSearchParams) {
   return api.get<KitchenListResponse>(`/api/kitchen/getAllKitchens?${query}`);
+}
+
+export function setKitchenServiceRadius(kitchenId: string, serviceRadiusKm: number) {
+  return api.patch<{
+    success: boolean;
+    message: string;
+    data: { serviceRadiusKm: number };
+  }>(`/api/kitchen/setServiceRadius/${encodeURIComponent(kitchenId)}`, { serviceRadiusKm });
 }
 
 export function createKitchen(payload: CreateKitchenPayload) {
