@@ -4,7 +4,7 @@
  */
 
 import React, { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { MealProgramProvider } from './context/MealProgramContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/layout/Navbar';
@@ -21,7 +21,6 @@ const ProjectDetail = lazy(() => import('./pages/ProjectDetail').then(({ Project
 const Contact = lazy(() => import('./pages/Contact').then(({ Contact }) => ({ default: Contact })));
 const MealBox = lazy(() => import('./pages/MealBox').then(({ MealBox }) => ({ default: MealBox })));
 const TrackMeal = lazy(() => import('./pages/TrackMeal').then(({ TrackMeal }) => ({ default: TrackMeal })));
-const OrderLookup = lazy(() => import('./pages/OrderLookup').then(({ OrderLookup }) => ({ default: OrderLookup })));
 const LiveTracking = lazy(() => import('./pages/LiveTracking').then(({ LiveTracking }) => ({ default: LiveTracking })));
 const RiderDashboard = lazy(() => import('./pages/RiderDashboard').then(({ RiderDashboard }) => ({ default: RiderDashboard })));
 const ZeptoTracking = lazy(() => import('./pages/ZeptoTracking').then(({ ZeptoTracking }) => ({ default: ZeptoTracking })));
@@ -30,6 +29,11 @@ const SupportModal = lazy(() => import('./components/SupportModal').then(({ Supp
 const AuthModal = lazy(() => import('./components/AuthModal').then(({ AuthModal }) => ({ default: AuthModal })));
 const CartModal = lazy(() => import('./components/CartModal').then(({ CartModal }) => ({ default: CartModal })));
 const NotificationToast = lazy(() => import('./components/layout/NotificationToast').then(({ NotificationToast }) => ({ default: NotificationToast })));
+
+function TrackOrderRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/track-meal', search: location.search }} replace />;
+}
 
 function AppContent() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -91,7 +95,7 @@ function AppContent() {
                   element={<Home onOpenSupport={handleOpenSupport} />}
                 />
                 <Route path="/meal-box" element={<MealBox />} />
-                <Route path="/track-order" element={<OrderLookup />} />
+                <Route path="/track-order" element={<TrackOrderRedirect />} />
                 <Route path="/track-meal" element={<TrackMeal />} />
                 <Route
                   path="/live-tracking/:orderNumber"

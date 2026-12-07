@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
   Check,
@@ -34,6 +35,8 @@ import {
 } from './trackMeal/trackMealUtils';
 
 export const TrackMeal: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const orderNumberFromUrl = searchParams.get('orderNumber')?.trim() || '';
   const { user, loading: authLoading } = useAuth();
   const {
     markTokenDelivered,
@@ -42,8 +45,8 @@ export const TrackMeal: React.FC = () => {
   } = useMealProgram();
 
   const [lookupMode, setLookupMode] = useState<'order' | 'tracking'>('order');
-  const [orderNumberInput, setOrderNumberInput] = useState('');
-  const [email, setEmail] = useState('');
+  const [orderNumberInput, setOrderNumberInput] = useState(orderNumberFromUrl);
+  const [email, setEmail] = useState(searchParams.get('email') || '');
   const [liveTracking, setLiveTracking] = useState<TrackingData | null>(null);
   const [trackingEmail, setTrackingEmail] = useState('');
   const [trackingRefreshError, setTrackingRefreshError] = useState('');
@@ -94,6 +97,40 @@ export const TrackMeal: React.FC = () => {
       }
     }
   }, [activeToken]);
+
+  useEffect(() => {
+    if (!orderNumberFromUrl) return;
+
+    let active = true;
+    setOrderNumberInput(orderNumberFromUrl);
+    setSearchPerformed(true);
+    setLoading(true);
+    setOrderError('');
+    setLiveTracking(null);
+    setTrackingEmail('');
+    setLookupMode('order');
+
+    trackLiveOrder(orderNumberFromUrl)
+      .then((response) => {
+        if (!active) return;
+        setLiveTracking(response.data);
+        setTrackingEmail('authenticated');
+        setTrackingRefreshError('');
+        setViewMode('CUSTOMER_TRACKER');
+        setLookupMode('tracking');
+      })
+      .catch((lookupError: unknown) => {
+        if (!active) return;
+        setOrderError(lookupError instanceof Error ? lookupError.message : 'Could not find this order.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [orderNumberFromUrl]);
 
   const clearTrackingResult = () => {
     setLiveTracking(null);
