@@ -338,7 +338,7 @@ export function Orders() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
+                <div className="grid grid-cols-1 gap-4 px-4 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)] lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)_auto]">
                   <section className="min-w-0">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h3 className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
@@ -355,14 +355,12 @@ export function Orders() {
                         {order.items.map((it, idx) => (
                           <li
                             key={`${it.productName}-${idx}`}
-                            className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2 first:pt-0 last:pb-0"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-medium text-white">{it.productName}</p>
-                              <p className="mt-0.5 text-[11px] text-white/45">
-                                {it.quantity} × ₹{it.unitPriceInr}
-                              </p>
-                            </div>
+                            <p className="truncate text-xs font-medium text-white">{it.productName}</p>
+                            <span className="whitespace-nowrap text-[11px] text-white/45 font-mono-tabular">
+                              {it.quantity} × ₹{it.unitPriceInr}
+                            </span>
                             <span className="shrink-0 text-xs font-medium font-mono-tabular text-white/75">
                               ₹{it.totalPriceInr}
                             </span>
@@ -390,30 +388,29 @@ export function Orders() {
                       {isReady ? 'Ready for rider dispatch' : statusUi.label}
                     </p>
                   </section>
+                  {(isConfirmed || isPreparing) && (
+                    <div className="flex items-center justify-end border-t border-white/6 pt-3 lg:border-t-0 lg:border-l lg:border-white/6 lg:pl-4 lg:pt-0">
+                      {isConfirmed && (
+                        <button
+                          onClick={() => handleStartPreparing(order._id)}
+                          disabled={actionLoading === order._id}
+                          className="whitespace-nowrap rounded-lg bg-[#49E619] px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#3dd111] disabled:opacity-50 cursor-pointer"
+                        >
+                          {actionLoading === order._id ? 'Updating...' : 'Start Preparing'}
+                        </button>
+                      )}
+                      {isPreparing && (
+                        <button
+                          onClick={() => handleMarkReady(order._id)}
+                          disabled={actionLoading === order._id}
+                          className="whitespace-nowrap rounded-lg bg-[#49E619] px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#3dd111] disabled:opacity-50 cursor-pointer"
+                        >
+                          {actionLoading === order._id ? 'Updating...' : 'Mark Ready for Pickup'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-
-                {(isConfirmed || isPreparing) && (
-                  <div className="flex items-center justify-end gap-3 border-t border-white/6 px-4 py-3">
-                    {isConfirmed && (
-                      <button
-                        onClick={() => handleStartPreparing(order._id)}
-                        disabled={actionLoading === order._id}
-                        className="rounded-lg bg-[#49E619] px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#3dd111] disabled:opacity-50 cursor-pointer"
-                      >
-                        {actionLoading === order._id ? 'Updating...' : 'Start Preparing'}
-                      </button>
-                    )}
-                    {isPreparing && (
-                      <button
-                        onClick={() => handleMarkReady(order._id)}
-                        disabled={actionLoading === order._id}
-                        className="rounded-lg bg-[#49E619] px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-black transition-colors hover:bg-[#3dd111] disabled:opacity-50 cursor-pointer"
-                      >
-                        {actionLoading === order._id ? 'Updating...' : 'Mark Ready for Pickup'}
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })}
