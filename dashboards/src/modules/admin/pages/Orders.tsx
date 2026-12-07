@@ -24,8 +24,8 @@ function OrderStat({ label, value, icon, accent }: {
 }) {
   return (
     <div className="rounded-2xl bg-[#0D1719] border border-white/8 p-5 flex items-center gap-4">
-      <div className={`w-10 h-10 rounded-xl ${accent} flex items-center justify-center`}>{icon}</div>
-      <div>
+      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accent}`}>{icon}</div>
+      <div className="min-w-0">
         <p className="text-[11px] uppercase tracking-widest text-white/40 font-medium">{label}</p>
         <p className="text-xl font-bold text-white mt-0.5 font-display-sans">{value}</p>
       </div>
