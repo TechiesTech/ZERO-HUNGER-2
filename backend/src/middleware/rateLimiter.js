@@ -18,6 +18,11 @@ const trackLiveOrderLimiter = createLimiter(300);
 const trackMyOrdersLimiter = createLimiter(20);
 const updateOrderLimiter = createLimiter(10);
 
+// Payments are limited per logged-in user, so these run AFTER authenticate
+const paymentCreateLimiter = createLimiter(10, { keyGenerator: (req) => String(req.user._id) });
+const paymentVerifyLimiter = createLimiter(10, { keyGenerator: (req) => String(req.user._id) });
+const paymentReadLimiter = createLimiter(60, { keyGenerator: (req) => String(req.user._id) });
+
 // These read the validated body, so run them AFTER validate()
 const loginIpLimiter = createLimiter(30, { skipSuccessfulRequests: true });
 const loginAccountLimiter = createLimiter(10, {
@@ -38,7 +43,9 @@ const riderRegisterLimiter = createLimiter(5, { windowMs: 60 * 60 * 1000 });
 
 export {
     createOrderLimiter, reverseGeocodeLimiter, trackOrderLimiter, trackLiveOrderLimiter,
-    trackMyOrdersLimiter, updateOrderLimiter, loginIpLimiter, loginAccountLimiter, registerLimiter,
+    trackMyOrdersLimiter, updateOrderLimiter,
+    paymentCreateLimiter, paymentVerifyLimiter, paymentReadLimiter,
+    loginIpLimiter, loginAccountLimiter, registerLimiter,
     codeIpLimiter, codeEmailLimiter, verifyCodeLimiter, changePasswordLimiter,
     riderLocationLimiter, riderRegisterLimiter,
 };

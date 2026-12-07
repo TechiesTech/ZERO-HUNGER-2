@@ -232,7 +232,7 @@ const trackLiveOrder = async (user, orderNumber) => {
         routes: { toKitchen, toCustomer },
         items: order.items,
         canEditDetails: status === 'confirmed' || status === 'preparing',
-        canCancel: status === 'confirmed' && order.paymentStatus !== 'success',
+        canCancel: status === 'confirmed' && order.paymentStatus !== 'success' && !order.paymentStartedAt,
         // The code exists only after pickup, and is shown only while the order is out for delivery
         deliveryOtp: status === 'outfordelivery' ? order.deliveryOtp || null : null,
     };
@@ -240,7 +240,7 @@ const trackLiveOrder = async (user, orderNumber) => {
 
 const cancelOrder = async (user, orderNumber) => {
     const order = await orderRepository.cancelOrder(orderNumber, user._id);
-    if (!order) throw new AppError('Order not found or can no longer be cancelled', 404);
+    if (!order) throw new AppError('Order not found, or it can no longer be cancelled (for example, payment has started)', 404);
     return order;
 };
 

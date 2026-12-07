@@ -13,6 +13,8 @@ const orderSchema = new mongoose.Schema(
     },
     paymentStatus: { type: String, enum: ['pending', 'success', 'failed'], default: 'pending' },
     paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
+    // Set when Razorpay Checkout is about to open. After this the customer can no longer cancel the order
+    paymentStartedAt: { type: Date, default: null },
     totalAmountInr: { type: Number, required: true, min: 0 },
     sponsoredMealsCount: { type: Number, default: 0, min: 0 },
     customerMealStatus: {
