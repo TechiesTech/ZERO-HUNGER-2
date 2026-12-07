@@ -105,7 +105,7 @@ const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySignatu
   if (order.amount !== Math.round(orderRecord.totalAmountInr * 100) || payment.amount !== order.amount || payment.currency !== 'INR') {
     throw new AppError('Payment amount does not match this order', 400);
   }
-  if (!['captured', 'authorized'].includes(payment.status)) {
+  if (payment.status !== 'captured') {
     throw new AppError(`Payment not successful: ${payment.status}`, 400);
   }
 
@@ -120,34 +120,72 @@ const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySignatu
   };
 };
 
+const createReceiptNumber = () => `ZH-RCT-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+
+const ensureReceiptNumber = async (payment) => {
+  if (payment.receiptNumber) return payment;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const updated = await paymentRepository.setReceiptNumberIfMissing(
+        payment._id,
+        createReceiptNumber()
+      );
+      if (updated?.receiptNumber) return updated;
+
+      const latest = await paymentRepository.getPaymentByOrderId(payment.orderId);
+      if (latest?.receiptNumber) return latest;
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+  }
+
+  throw new AppError('Could not assign a receipt number', 500);
+};
+
 // Save the payment record in MongoDB
 const savePayment = async (orderId, paymentData) => {
-  try {
-    return await paymentRepository.createPayment({
-      orderId,
-      amountInr: paymentData.amountInr,
-      method: paymentData.method,
-      status: paymentData.status,
-      gatewayName: paymentData.gatewayName,
-      gatewayOrderId: paymentData.gatewayOrderId,
-      transactionReference: paymentData.transactionReference,
-      paidAt: paymentData.paidAt,
-    });
-  } catch (error) {
-    // Duplicate verify call: return the payment that is already saved
-    if (error.code === 11000) {
-      const existingPayment = await paymentRepository.getPaymentByOrderId(orderId);
-      if (
-        existingPayment?.gatewayOrderId === paymentData.gatewayOrderId &&
-        existingPayment?.transactionReference === paymentData.transactionReference
-      ) {
-        return existingPayment;
+  const record = {
+    orderId,
+    amountInr: paymentData.amountInr,
+    method: paymentData.method,
+    status: paymentData.status,
+    gatewayName: paymentData.gatewayName,
+    gatewayOrderId: paymentData.gatewayOrderId,
+    transactionReference: paymentData.transactionReference,
+    paidAt: paymentData.paidAt,
+  };
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await paymentRepository.createPayment({
+        ...record,
+        receiptNumber: createReceiptNumber(),
+      });
+    } catch (error) {
+      if (error.code !== 11000) {
+        console.error('Failed to save payment record:', error);
+        throw new AppError('Failed to save payment record', 500);
       }
-      throw new AppError('A different payment is already recorded for this order', 409);
+
+      const existingPayment = await paymentRepository.getPaymentByOrderId(orderId);
+      if (existingPayment) {
+        if (
+          existingPayment.gatewayOrderId === paymentData.gatewayOrderId &&
+          existingPayment.transactionReference === paymentData.transactionReference
+        ) {
+          return ensureReceiptNumber(existingPayment);
+        }
+        throw new AppError('A different payment is already recorded for this order', 409);
+      }
+
+      if (!error.keyPattern?.receiptNumber || attempt === 2) {
+        throw new AppError('This payment is already recorded', 409);
+      }
     }
-    console.error('Failed to save payment record:', error);
-    throw new AppError('Failed to save payment record', 500);
   }
+
+  throw new AppError('Could not assign a receipt number', 500);
 };
 
 // A customer can read only the payment of their own order. An admin can read any
@@ -165,4 +203,10 @@ const getPaymentByOrderId = async (orderId, user) => {
   }
 };
 
-export { createRazorpayOrder, verifyPayment, savePayment, getPaymentByOrderId };
+export {
+  createRazorpayOrder,
+  verifyPayment,
+  savePayment,
+  getPaymentByOrderId,
+  ensureReceiptNumber,
+};

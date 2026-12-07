@@ -1,4 +1,5 @@
 import * as orderService from '../services/orderService.js';
+import * as receiptService from '../services/receiptService.js';
 
 const createOrder = async (req, res, next) => {
     try {
@@ -21,6 +22,15 @@ const getCheckoutDetails = async (req, res, next) => {
 const getMyOrders = async (req, res, next) => {
     try {
         const data = await orderService.getMyOrders(req.user, req.validatedQuery);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+const getReceipt = async (req, res, next) => {
+    try {
+        const data = await receiptService.getReceipt(req.params.orderNumber, req.user._id);
         return res.status(200).json({ success: true, data });
     } catch (error) {
         return next(error);
@@ -94,6 +104,7 @@ export {
     createOrder,
     getCheckoutDetails,
     getMyOrders,
+    getReceipt,
     reverseGeocode,
     trackLiveOrder,
     cancelOrder,

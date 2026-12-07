@@ -16,6 +16,15 @@ const paymentSchema = new Schema(
     gatewayOrderId: { type: String, trim: true, default: '' },
     transactionReference: { type: String, trim: true, default: '' },
     paidAt: { type: Date, default: null },
+    receiptNumber: { type: String, trim: true, uppercase: true },
+    receiptEmailStatus: {
+      type: String,
+      enum: ['pending', 'sending', 'sent', 'failed'],
+      default: 'pending',
+    },
+    receiptEmailAttemptedAt: { type: Date, default: null },
+    receiptEmailSentAt: { type: Date, default: null },
+    receiptEmailError: { type: String, trim: true, default: '', maxlength: 300 },
   },
   { timestamps: true, versionKey: false }
 );
@@ -30,5 +39,6 @@ paymentSchema.index(
   { gatewayOrderId: 1 },
   { partialFilterExpression: { gatewayOrderId: { $gt: '' } } }
 );
+paymentSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
 
 export const Payment = mongoose.model('Payments', paymentSchema, 'payments');
