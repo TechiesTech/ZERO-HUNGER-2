@@ -243,7 +243,7 @@ export function LiveTracking({ orderNumber: propOrderNumber }: LiveTrackingProps
               <div className="flex gap-2">
                 {tracking.canEditDetails && (
                   <Link
-                    to={`/track-order?orderNumber=${encodeURIComponent(tracking.orderNumber)}`}
+                    to={`/track-meal?orderNumber=${encodeURIComponent(tracking.orderNumber)}`}
                     className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-center text-sm font-semibold text-gray-700"
                   >
                     Edit address

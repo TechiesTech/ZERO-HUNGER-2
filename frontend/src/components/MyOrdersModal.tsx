@@ -5,6 +5,8 @@ import { cancelOrder, getMyOrders } from '../services/orderService';
 import type { DeliveryAddress, MyOrderSummary, OrderItem } from '../services/orderService';
 import { getTrackingData } from '../services/trackingService';
 import type { TrackingData } from '../services/trackingService';
+import { OrderReceiptModal, type OrderReceiptItem } from './OrderReceiptModal';
+import { useAuth } from '../context/AuthContext';
 
 interface MyOrdersModalProps {
   open: boolean;
@@ -75,6 +77,7 @@ function getItems(order: MyOrderSummary, tracking?: TrackingData) {
 }
 
 export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) => {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<MyOrderSummary[]>([]);
   const [trackingByOrder, setTrackingByOrder] = useState<Record<string, TrackingData>>({});
   const [page, setPage] = useState(1);
@@ -88,6 +91,7 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const [notice, setNotice] = useState('');
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const loadPage = useCallback(async (nextPage: number, replace: boolean) => {
     setLoading(true);
@@ -107,6 +111,7 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
   useEffect(() => {
     if (!open) return;
     setSelectedId(null);
+    setReceiptOpen(false);
     setConfirmingCancel(false);
     setCancelError('');
     setDetailError('');
@@ -132,9 +137,17 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
   const items = selected ? getItems(selected, tracking) : [];
   const addressText = selected ? getAddressText(selected.deliveryAddress) : '';
   const canCancel = tracking?.canCancel === true;
+  const paymentStatus = tracking?.paymentStatus ?? selected?.paymentStatus ?? '';
+  const isPaymentSuccessful = paymentStatus.toLowerCase() === 'success';
+  const receiptItems: OrderReceiptItem[] = items.map((item) => ({
+    name: item.productName || 'Meal',
+    quantity: item.quantity,
+    unitPriceInr: item.unitPriceInr ?? 0,
+  }));
 
   const openOrder = async (order: MyOrderSummary) => {
     setSelectedId(order._id);
+    setReceiptOpen(false);
     setConfirmingCancel(false);
     setCancelError('');
     setDetailError('');
@@ -157,6 +170,7 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
 
   const backToList = () => {
     setSelectedId(null);
+    setReceiptOpen(false);
     setConfirmingCancel(false);
     setCancelError('');
     setDetailError('');
@@ -317,6 +331,16 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
                 )}
               </dl>
 
+              {isPaymentSuccessful && (
+                <button
+                  type="button"
+                  onClick={() => setReceiptOpen(true)}
+                  className="w-full rounded-[8px] border border-[#188D44]/30 px-4 py-3 text-sm font-bold text-[#188D44] hover:bg-[#188D44]/5"
+                >
+                  View receipt
+                </button>
+              )}
+
               {tracking?.timeline?.length ? (
                 <section>
                   <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#6F6F6F]">Order timeline</h3>
@@ -450,6 +474,21 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
           )}
         </div>
       </div>
+      {receiptOpen && selected && isPaymentSuccessful && (
+        <OrderReceiptModal
+          order={{
+            orderNumber: selected.orderNumber,
+            customerName: tracking?.customerName || user?.name || '',
+            customerEmail: user?.email || '',
+            totalAmountInr: selected.totalAmountInr,
+            sponsoredMealsCount: selected.sponsoredMealsCount,
+            createdAt: tracking?.placedAt || selected.createdAt,
+            paymentMethod: selected.paymentMethod,
+          }}
+          items={receiptItems}
+          onClose={() => setReceiptOpen(false)}
+        />
+      )}
     </div>,
     document.body
   );
