@@ -33,18 +33,22 @@ export function AdminLayout(): React.ReactElement {
       {/* ── Sidebar ── */}
       <aside className="w-56 flex-shrink-0 flex flex-col bg-[#0D1719] border-r border-white/8 sticky top-0 h-screen">
         {/* Logo / brand mark */}
-        <div className="h-16 flex items-center gap-2 px-4 border-b border-white/8">
-          <img
-            src="/image/Logo.png"
-            alt="Zero Hunger"
-            className="h-11 w-11 shrink-0 object-contain"
-          />
-          <span className="text-[#49E619] font-bold text-sm tracking-wider uppercase">
-            ZeroHunger
-          </span>
-          <span className="ml-auto text-[10px] font-medium text-white/40 uppercase tracking-widest">
-            Admin
-          </span>
+        <div className="border-b border-white/8 p-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/image/Logo.png"
+              alt="Zero Hunger"
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <div>
+              <span className="block text-base font-bold tracking-wider uppercase text-white">
+                Zero<span className="text-[#49E619]">Hunger</span>
+              </span>
+              <span className="block text-[10px] font-semibold tracking-widest uppercase text-[#49E619]">
+                Admin
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Navigation */}
