@@ -48,7 +48,7 @@ function StatusBadge({ status }: { status: string }) {
   const { color, label } = config[status] || { color: 'bg-white/10 text-white/50', label: status };
 
   return (
-    <span className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${color}`}>
+    <span className={`inline-flex whitespace-nowrap px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${color}`}>
       {label}
     </span>
   );
@@ -323,7 +323,7 @@ function AdminOrders(): React.ReactElement {
               <tbody>
                 {orders.map((order) => (
                   <tr key={order._id} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                    <td className="px-5 py-3">
+                    <td className="whitespace-nowrap px-5 py-3">
                       <p className="font-mono-tabular text-[#4EDBE2] font-bold">{order.orderNumber}</p>
                     </td>
                     <td className="px-5 py-3">
