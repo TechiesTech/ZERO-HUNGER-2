@@ -22,8 +22,29 @@ export const riderService = {
     return apiClient.post('/auth/logout');
   },
 
-  getMe: async (): Promise<{ user: RiderUser }> => {
-    return apiClient.get('/auth/me');
+  getRiderProfile: async (): Promise<{ rider: RiderUser }> => {
+    return apiClient.get('/riders/me');
+  },
+
+  // Auth - Email & Password
+  verifyEmail: async (email: string, code: string) => {
+    return apiClient.post('/auth/verifyEmail', { email, code });
+  },
+
+  resendCode: async (email: string) => {
+    return apiClient.post('/auth/resendCode', { email });
+  },
+
+  forgotPassword: async (email: string) => {
+    return apiClient.post('/auth/forgotPassword', { email });
+  },
+
+  resetPassword: async (email: string, code: string, newPassword: string) => {
+    return apiClient.post('/auth/resetPassword', { email, code, newPassword });
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    return apiClient.post('/auth/changePassword', { currentPassword, newPassword });
   },
 
   // Availability & GPS
@@ -45,17 +66,22 @@ export const riderService = {
     return apiClient.post(`/riders/acceptOrder/${orderNumber}`);
   },
 
+  releaseOrder: async (orderNumber: string) => {
+    return apiClient.patch(`/riders/releaseOrder/${orderNumber}`);
+  },
+
   markPickedUp: async (orderNumber: string) => {
     const formData = new FormData();
     formData.append('status', 'pickedup');
-    return apiClient.postMultipart(`/riders/updateStatus/${orderNumber}`, formData);
+    return apiClient.patchMultipart(`/riders/updateStatus/${orderNumber}`, formData);
   },
 
-  markDelivered: async (orderNumber: string, photo: File) => {
+  markDelivered: async (orderNumber: string, photo: File, otp: string) => {
     const formData = new FormData();
     formData.append('status', 'delivered');
     formData.append('file', photo); // Backend expects 'file' field, not 'photo'
-    return apiClient.postMultipart(`/riders/updateStatus/${orderNumber}`, formData);
+    formData.append('otp', otp); // 4-digit delivery OTP
+    return apiClient.patchMultipart(`/riders/updateStatus/${orderNumber}`, formData);
   },
 
   // The API answers 404 when the rider has no open delivery. That is a normal
@@ -74,6 +100,20 @@ export const riderService = {
     const query = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (month) query.set('month', month);
     return apiClient.get(`/riders/getMyDeliveries?${query.toString()}`);
+  },
+
+  getMySummary: async (month?: string): Promise<{
+    today: { date: string; deliveries: number };
+    month: {
+      month: string;
+      totalDeliveries: number;
+      daysWorked: number;
+      days: Array<{ date: string; deliveries: number }>;
+    };
+  }> => {
+    const query = month ? `?month=${month}` : '';
+    const res = await apiClient.get<any>(`/riders/getMySummary${query}`);
+    return res?.data || res;
   },
 };
 

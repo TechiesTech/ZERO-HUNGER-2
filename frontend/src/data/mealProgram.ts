@@ -78,7 +78,7 @@ export interface Payment {
   id: string;
   orderId: string;
   amountInr: number;
-  method: 'UPI' | 'CARD' | 'NET_BANKING';
+  method: 'UPI' | 'CARD' | 'NET_BANKING' | 'WALLET' | 'EMI' | 'PAYLATER' | 'PENDING';
   status: 'SUCCESS' | 'PENDING' | 'FAILED';
   transactionReference: string;
   paidAt: string;

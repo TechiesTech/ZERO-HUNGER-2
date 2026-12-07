@@ -40,7 +40,14 @@ import { ScrollReveal } from '../components/ScrollReveal';
 import { PlateToHandsSteps } from '../components/PlateToHandsSteps';
 import AddressSection from '../components/AddressSection';
 import LocationPicker from '../components/LocationPicker';
-import { getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
+import { cancelOrder, getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
+import {
+  createRazorpayOrder,
+  openRazorpayCheckout,
+  RazorpayCheckoutError,
+  type RazorpayCheckoutResponse,
+  verifyPayment,
+} from '../services/paymentService';
 
 const CATEGORIES: MealCategory[] = [
   'ALL',
@@ -87,6 +94,7 @@ export const MealBox: React.FC = () => {
     removeFromCart,
     clearCart,
     placeOrder,
+    completeOrderPayment,
   } = useMealProgram();
 
   const [kitchens, setKitchens] = useState<Kitchen[]>([]);
@@ -111,13 +119,13 @@ export const MealBox: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddress>(EMPTY_ADDRESS);
   const [deliveryLocation, setDeliveryLocation] = useState<DeliveryPoint | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
   const [formError, setFormError] = useState('');
 
   // Confirmed Order & Token state
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<CharityToken[]>([]);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const isPaymentSuccessful = confirmedOrder?.paymentStatus?.toLowerCase() === 'success';
 
   useEffect(() => {
     if (!isCartOpen && checkoutStep !== 'CHECKOUT') return;
@@ -419,14 +427,36 @@ export const MealBox: React.FC = () => {
         customerEmail,
         customerPhone,
         deliveryAddress,
-        paymentMethod,
       });
-      setConfirmedOrder(result.order);
+
+      const razorpayOrder = await createRazorpayOrder(result.order.id);
+      let checkoutResponse: RazorpayCheckoutResponse;
+      try {
+        checkoutResponse = await openRazorpayCheckout(razorpayOrder, {
+          name: customerName.trim(),
+          email: customerEmail.trim(),
+          contact: customerPhone.trim(),
+        });
+      } catch (error: unknown) {
+        if (error instanceof RazorpayCheckoutError) {
+          const orderNumber = result.order.orderNumber;
+          if (!orderNumber) throw new Error('Could not cancel the unpaid order because its order number is missing.');
+          await cancelOrder(orderNumber);
+        }
+        throw error;
+      }
+      await verifyPayment({
+        ...checkoutResponse,
+        orderId: result.order.id,
+      });
+
+      completeOrderPayment(result.order.id);
+      setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
       setConfirmedTokens(result.tokens);
       setCheckoutStep('CONFIRMED');
       setIsCartOpen(true);
-    } catch (error: any) {
-      setFormError(error.message || 'Failed to place order. Please try again.');
+    } catch (error: unknown) {
+      setFormError(error instanceof Error ? error.message : 'Payment could not be completed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -850,14 +880,16 @@ export const MealBox: React.FC = () => {
                   <div>
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[6px] bg-[#49E619] text-[#122023] text-xs font-mono-tabular font-bold uppercase tracking-widest mb-4">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>ORDER SUBMITTED</span>
+                      <span>{isPaymentSuccessful ? 'ORDER CONFIRMED' : 'ORDER SUBMITTED'}</span>
                     </div>
 
                     <h3 id="cart-dialog-title" className="font-display-sans uppercase text-2xl font-black text-[#122023]">
-                      Your order request has been submitted.
+                      {isPaymentSuccessful ? 'Your order has been confirmed.' : 'Your order request has been submitted.'}
                     </h3>
                     <p className="mt-2 text-sm text-[#122023]/75">
-                      Order <strong>{confirmedOrder.orderNumber}</strong> is awaiting payment. No payment has been processed.
+                      {isPaymentSuccessful
+                        ? <>Payment for order <strong>{confirmedOrder.orderNumber}</strong> was successful.</>
+                        : <>Order <strong>{confirmedOrder.orderNumber}</strong> is awaiting payment. No payment has been processed.</>}
                     </p>
                     <Link
                       to={`/track-order?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber || '')}`}
@@ -925,7 +957,9 @@ export const MealBox: React.FC = () => {
                           for a child
                         </div>
                         <span className="mt-1 inline-block text-[11px] text-[#122023]/85">
-                          Sponsorship allocation is pending payment confirmation.
+                          {isPaymentSuccessful
+                            ? 'Payment confirmed. Sponsorship allocation is being processed.'
+                            : 'Sponsorship allocation is pending payment confirmation.'}
                         </span>
                       </div>
                     </div>
@@ -1299,30 +1333,9 @@ export const MealBox: React.FC = () => {
                   </p>
                 )}
 
-                <div>
-                  <label className="mb-1 block text-[11px] font-mono-tabular uppercase text-[#122023]/70">
-                    Payment Method
-                  </label>
-                  <p className="mb-2 text-[11px] text-[#122023]/60">
-                    Payments are not processed yet; this selection is saved as a preference and the order remains pending payment.
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['UPI', 'CARD', 'NET_BANKING'] as const).map((method) => (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => setPaymentMethod(method)}
-                        className={`rounded-[6px] border py-2 text-[11px] font-mono-tabular font-bold cursor-pointer ${
-                          paymentMethod === method
-                            ? 'border-[#122023] bg-[#122023] text-white'
-                            : 'border-[#122023]/20 bg-white text-[#122023]/70'
-                        }`}
-                      >
-                        {method.replace('_', ' ')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <p className="rounded-lg border border-[#188D44]/20 bg-[#188D44]/5 px-3 py-2 text-xs text-[#122023]/75">
+                  Secure payment via Razorpay. Choose UPI apps like PhonePe or Google Pay, cards, net banking, wallets, and other available methods in checkout.
+                </p>
 
                 {formError && (
                   <p role="alert" className="text-xs font-semibold text-red-600">
@@ -1340,8 +1353,8 @@ export const MealBox: React.FC = () => {
                     {cart.some((item) => !item.product.isAvailable)
                       ? 'SOLD OUT ITEM IN CART'
                       : submitting
-                        ? 'PLACING ORDER…'
-                        : `PLACE ORDER · ₹${cartTotalInr}`}
+                        ? 'OPENING SECURE CHECKOUT…'
+                        : `CONTINUE TO PAYMENT · ₹${cartTotalInr}`}
                   </span>
                 </button>
               </form>

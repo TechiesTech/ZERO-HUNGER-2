@@ -13,6 +13,16 @@ const saveMyKitchen = (kitchenId, data) =>
         { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     ).lean();
 
+// Admin only: change how far this kitchen delivers. Returns null if the kitchen has not saved its details yet
+const setServiceRadius = (kitchenId, serviceRadiusKm) =>
+    Kitchen.findOneAndUpdate(
+        { _id: kitchenId },
+        { $set: { serviceRadiusKm } },
+        { new: true, runValidators: true }
+    )
+        .select('serviceRadiusKm')
+        .lean();
+
 const getAllKitchens = async ({ search, isActive, page, limit }) => {
     const match = { roles: 'kitchen' };
     if (isActive !== undefined) match.status = isActive ? 'active' : { $ne: 'active' };
@@ -115,46 +125,7 @@ const getPaidOrders = (kitchenId) =>
                 as: 'items',
             },
         },
-        {
-            $lookup: {
-                from: 'addresses',
-                localField: 'customerId',
-                foreignField: 'userId',
-                let: { orderAddressId: '$addressId' },
-                pipeline: [
-                    {
-                        $project: {
-                            _id: 0,
-                            address: {
-                                $arrayElemAt: [
-                                    {
-                                        $filter: {
-                                            input: '$addresses',
-                                            as: 'saved',
-                                            cond: { $eq: ['$$saved._id', '$$orderAddressId'] },
-                                        },
-                                    },
-                                    0,
-                                ],
-                            },
-                        },
-                    },
-                ],
-                as: 'savedAddress',
-            },
-        },
-        { $set: { deliveryAddress: { $arrayElemAt: ['$savedAddress.address', 0] } } },
-        {
-            $unset: [
-                'savedAddress',
-                'deliveryAddress.customerName',
-                'deliveryAddress.customerPhone',
-                'deliveryAddress.isDefault',
-                'deliveryAddress.isDeleted',
-                'deliveryAddress.label',
-                'deliveryAddress.location',
-            ],
-        },
+        { $unset: ['deliveryOtp', 'deliveryOtpAttempts'] },
     ]);
 
 const moveOrderStatus = (orderId, kitchenId, from, to, stampField) =>
@@ -162,6 +133,6 @@ const moveOrderStatus = (orderId, kitchenId, from, to, stampField) =>
         { _id: orderId, kitchenId, isDeleted: false, paymentStatus: 'success', customerMealStatus: from },
         { $set: { customerMealStatus: to, [`statusTimestamps.${stampField}`]: new Date() } },
         { new: true, runValidators: true }
-    ).lean();
+    ).select('-deliveryOtp -deliveryOtpAttempts').lean();
 
-export { getMyKitchen, saveMyKitchen, getAllKitchens, getActiveKitchens, getPaidOrders, moveOrderStatus };
+export { getMyKitchen, saveMyKitchen, setServiceRadius, getAllKitchens, getActiveKitchens, getPaidOrders, moveOrderStatus };

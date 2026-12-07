@@ -22,7 +22,6 @@ interface PlaceOrderInput {
   customerEmail: string;
   customerPhone: string;
   deliveryAddress: DeliveryAddress;
-  paymentMethod: 'UPI' | 'CARD' | 'NET_BANKING';
 }
 
 interface PlaceOrderResult {
@@ -50,6 +49,7 @@ interface MealProgramContextValue {
   dismissToast: () => void;
   markNotificationsRead: () => void;
   placeOrder: (input: PlaceOrderInput) => Promise<PlaceOrderResult>;
+  completeOrderPayment: (orderId: string) => void;
   findToken: (tokenNumber: string) => CharityToken | undefined;
   markTokenDelivered: (tokenNumber: string, beneficiaryId?: string, location?: string) => void;
   uploadDeliveryPhoto: (tokenNumber: string, photoUrl: string) => void;
@@ -213,7 +213,6 @@ export const MealProgramProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const response = await createOrder({
       addressId: input.addressId,
-      paymentMethod: input.paymentMethod.toLowerCase() as 'upi' | 'card' | 'netbanking',
       items: cart.map((item) => ({ mealId: item.product.id, quantity: item.quantity })),
     });
     const backendOrder = response.data;
@@ -250,15 +249,21 @@ export const MealProgramProvider: React.FC<{ children: React.ReactNode }> = ({
       id: `PAY-${backendOrder._id}`,
       orderId: backendOrder._id,
       amountInr: backendOrder.totalAmountInr,
-      method: backendOrder.paymentMethod.toUpperCase() as Payment['method'],
+      method: 'PENDING',
       status: backendOrder.paymentStatus.toUpperCase() as Payment['status'],
       transactionReference: 'PENDING',
       paidAt: createdAt,
     };
 
     setOrders((previous) => [newOrder, ...previous]);
-    clearCart();
     return { order: newOrder, payment: newPayment, tokens: [] };
+  };
+
+  const completeOrderPayment = (orderId: string) => {
+    setOrders((previous) => previous.map((order) =>
+      order.id === orderId ? { ...order, paymentStatus: 'SUCCESS' } : order
+    ));
+    clearCart();
   };
 
   const findToken = (tokenNumber: string): CharityToken | undefined => {
@@ -381,6 +386,7 @@ export const MealProgramProvider: React.FC<{ children: React.ReactNode }> = ({
         dismissToast,
         markNotificationsRead,
         placeOrder,
+        completeOrderPayment,
         findToken,
         markTokenDelivered,
         uploadDeliveryPhoto,

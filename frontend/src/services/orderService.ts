@@ -42,6 +42,7 @@ export interface Order {
   paymentMethod: string;
   customerMealStatus: string;
   sponsoredMealsCount: number;
+  deliveryPhotoUrl?: string | null;
   canEditDetails?: boolean;
   canCancel?: boolean;
   statusTimestamps?: {
@@ -57,7 +58,6 @@ export interface Order {
 
 export interface CreateOrderRequest {
   addressId: string;
-  paymentMethod: 'upi' | 'card' | 'netbanking';
   items: Array<{ mealId: string; quantity: number }>;
 }
 
@@ -109,6 +109,7 @@ export interface CheckoutDetailsResponse {
   };
   addresses: CheckoutDetailAddress[];
   defaultAddress: CheckoutDetailAddress | null;
+  serviceRadiusKm: number | null;
 }
 
 export interface MyOrderSummary {
@@ -155,8 +156,9 @@ export async function createOrder(orderData: CreateOrderRequest): Promise<OrderR
   return api.post<OrderResponse>('/api/orders/createOrder', orderData);
 }
 
-export async function getCheckoutDetails(): Promise<CheckoutDetailsResponse> {
-  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>('/api/orders/checkoutDetails');
+export async function getCheckoutDetails(kitchenId?: string): Promise<CheckoutDetailsResponse> {
+  const query = kitchenId ? `?kitchenId=${encodeURIComponent(kitchenId)}` : '';
+  const response = await api.get<{ success: boolean; data: CheckoutDetailsResponse }>(`/api/orders/checkoutDetails${query}`);
   return response.data;
 }
 

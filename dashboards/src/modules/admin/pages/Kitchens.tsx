@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Plus, Power, Search, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, MapPin, Plus, Power, Save, Search, Trash2, X } from 'lucide-react';
 import {
   createKitchen as createKitchenAccount,
   deleteKitchenUser,
   getKitchenUser,
   getKitchens,
+  setKitchenServiceRadius,
   updateKitchenUserStatus,
   type KitchenListItem,
   type KitchenUserDetails,
@@ -62,6 +63,10 @@ export function Kitchens(): React.ReactElement {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [selectedKitchen, setSelectedKitchen] = useState<KitchenUserDetails | null>(null);
+  const [selectedKitchenProfile, setSelectedKitchenProfile] = useState<KitchenListItem | null>(null);
+  const [serviceRadiusKm, setServiceRadiusKm] = useState(5);
+  const [savingRadius, setSavingRadius] = useState(false);
+  const [radiusFeedback, setRadiusFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [deletingKitchenId, setDeletingKitchenId] = useState<string | null>(null);
 
   const fetchKitchens = useCallback(async (nextPage: number) => {
@@ -126,6 +131,10 @@ export function Kitchens(): React.ReactElement {
     setDetailsLoading(true);
     setDetailsError('');
     setSelectedKitchen(null);
+    const kitchenProfile = kitchens.find((kitchen) => kitchen._id === kitchenId) || null;
+    setSelectedKitchenProfile(kitchenProfile);
+    setServiceRadiusKm(kitchenProfile?.serviceRadiusKm ?? 5);
+    setRadiusFeedback(null);
     try {
       const response = await getKitchenUser(kitchenId);
       setSelectedKitchen(response.data.user);
@@ -133,6 +142,39 @@ export function Kitchens(): React.ReactElement {
       setDetailsError(detailsFetchError instanceof Error ? detailsFetchError.message : 'Failed to load kitchen details');
     } finally {
       setDetailsLoading(false);
+    }
+  };
+
+  const saveServiceRadius = async () => {
+    if (!selectedKitchenProfile || !Number.isFinite(serviceRadiusKm) || serviceRadiusKm < 0.5 || serviceRadiusKm > 50) {
+      return;
+    }
+
+    setSavingRadius(true);
+    setRadiusFeedback(null);
+    try {
+      const response = await setKitchenServiceRadius(selectedKitchenProfile._id, serviceRadiusKm);
+      const updatedRadius = response.data.serviceRadiusKm;
+      setKitchens((current) => current.map((kitchen) =>
+        kitchen._id === selectedKitchenProfile._id
+          ? { ...kitchen, serviceRadiusKm: updatedRadius }
+          : kitchen
+      ));
+      setSelectedKitchenProfile((current) => current
+        ? { ...current, serviceRadiusKm: updatedRadius }
+        : current
+      );
+      setRadiusFeedback({
+        type: 'success',
+        message: `Delivery radius updated to ${updatedRadius} km.`,
+      });
+    } catch (saveError) {
+      setRadiusFeedback({
+        type: 'error',
+        message: saveError instanceof Error ? saveError.message : 'Could not update delivery radius.',
+      });
+    } finally {
+      setSavingRadius(false);
     }
   };
 
@@ -231,6 +273,7 @@ export function Kitchens(): React.ReactElement {
                   <th className="px-5 py-3">Kitchen</th>
                   <th className="px-5 py-3">Contact</th>
                   <th className="px-5 py-3">Address</th>
+                  <th className="px-5 py-3">Delivery radius</th>
                   <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -246,6 +289,9 @@ export function Kitchens(): React.ReactElement {
                     </td>
                     <td className="px-5 py-4 text-white/60">
                       {formatKitchenAddress(kitchen.address)}
+                    </td>
+                    <td className="px-5 py-4 text-white/65">
+                      {kitchen.serviceRadiusKm ?? 5} km
                     </td>
                     <td className="px-5 py-4">
                       <span className={kitchen.isActive ? 'text-[#49E619]' : 'text-red-400'}>
@@ -441,6 +487,68 @@ export function Kitchens(): React.ReactElement {
                   <div className="sm:col-span-2"><dt className="text-xs uppercase text-white/40">Reason</dt><dd className="mt-1 text-white">{selectedKitchen.rejectionReason}</dd></div>
                 )}
               </dl>
+            )}
+            {selectedKitchen && (
+              <section className="mt-6 border-t border-white/10 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                      <MapPin size={15} className="text-[#49E619]" />
+                      Delivery radius
+                    </h3>
+                    <p className="mt-1 text-xs text-white/45">Maximum distance this kitchen delivers.</p>
+                  </div>
+                  <span className="text-sm font-semibold text-[#49E619]">{serviceRadiusKm} km</span>
+                </div>
+                {radiusFeedback && (
+                  <p
+                    role={radiusFeedback.type === 'error' ? 'alert' : 'status'}
+                    className={`mt-3 text-xs ${radiusFeedback.type === 'error' ? 'text-red-300' : 'text-[#49E619]'}`}
+                  >
+                    {radiusFeedback.message}
+                  </p>
+                )}
+                {!selectedKitchenProfile?.location ? (
+                  <p className="mt-3 text-xs text-amber-300">
+                    This kitchen must save its pickup address and GPS location before its delivery radius can be updated.
+                  </p>
+                ) : (
+                  <>
+                    <label className="mt-4 flex items-center gap-3 text-xs text-white/70">
+                      Radius
+                      <input
+                        type="number"
+                        min="0.5"
+                        max="50"
+                        step="0.5"
+                        value={serviceRadiusKm}
+                        onChange={(event) => setServiceRadiusKm(Number(event.target.value))}
+                        className="w-24 rounded-lg border border-white/10 bg-[#080808] px-3 py-2 text-sm text-white"
+                      />
+                      <span>km</span>
+                    </label>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="50"
+                      step="0.5"
+                      value={serviceRadiusKm}
+                      onChange={(event) => setServiceRadiusKm(Number(event.target.value))}
+                      aria-label="Delivery radius in kilometers"
+                      className="mt-3 w-full accent-[#49E619]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void saveServiceRadius()}
+                      disabled={savingRadius || !Number.isFinite(serviceRadiusKm) || serviceRadiusKm < 0.5 || serviceRadiusKm > 50}
+                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#49E619] px-4 py-2 text-xs font-bold text-black disabled:opacity-50"
+                    >
+                      {savingRadius ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      {savingRadius ? 'Saving…' : 'Save delivery radius'}
+                    </button>
+                  </>
+                )}
+              </section>
             )}
           </section>
         </div>

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import AppError from '../utils/appError.js';
 import { User } from '../models/schemas/userSchema.js';
@@ -20,10 +21,8 @@ const statusFlow = {
     },
 };
 
-// The Order only stores addressId. The address itself is an element inside the customer's
-// addresses array, so it is looked up here and put on the document as deliveryAddress.
-// prefix is '' when the order is the root document, and 'order.' when it sits under $order.
-// Deleted addresses stay in the array, so old orders still find theirs.
+const MAX_OTP_ATTEMPTS = 5;
+
 const addressStages = (prefix = '') => [
     {
         $lookup: {
@@ -185,19 +184,54 @@ const acceptOrder = async (riderId, orderNumber) => {
     return result;
 };
 
+// Checks the customer's code. The attempt is counted in the same step as the read,
+// so parallel guesses cannot get past the limit
+const checkDeliveryOtp = async (riderId, orderNumber, otp) => {
+    const match = { orderNumber, assignedRiderId: riderId, isDeleted: false, customerMealStatus: 'outfordelivery' };
+
+    const order = await Order.findOneAndUpdate(
+        { ...match, deliveryOtpAttempts: { $not: { $gte: MAX_OTP_ATTEMPTS } } },
+        { $inc: { deliveryOtpAttempts: 1 } },
+        { new: true }
+    )
+        .select('+deliveryOtp deliveryOtpAttempts')
+        .lean();
+
+    if (!order) {
+        const locked = await Order.exists({ ...match, deliveryOtpAttempts: { $gte: MAX_OTP_ATTEMPTS } });
+        return { result: locked ? 'locked' : 'not_found' };
+    }
+
+    // Orders picked up before this feature have no code, so they can still be delivered
+    if (!order.deliveryOtp || order.deliveryOtp === otp) return { result: 'ok' };
+
+    return { result: 'wrong', attemptsLeft: Math.max(MAX_OTP_ATTEMPTS - order.deliveryOtpAttempts, 0) };
+};
+
+// Order, delivery and the rider's counter change together, or not at all.
+// At pickup, a fresh delivery code is created in the same step.
 const updateStatus = async (riderId, orderNumber, status, photoPublicId, photoUrl) => {
     const flow = statusFlow[status];
     const updatedAt = new Date();
     let result = null;
+
+    // A fresh 4-digit code, made once when the food leaves the kitchen
+    const pickupOtp = status === 'pickedup' ? String(crypto.randomInt(1000, 10000)) : null;
 
     const session = await mongoose.startSession();
     try {
         await session.withTransaction(async () => {
             result = null; // reset, because this function can run more than once
 
+            const orderChanges = { customerMealStatus: flow.to, [flow.orderTimeField]: updatedAt };
+            if (pickupOtp) {
+                orderChanges.deliveryOtp = pickupOtp;
+                orderChanges.deliveryOtpAttempts = 0;
+            }
+
             const order = await Order.findOneAndUpdate(
                 { orderNumber, assignedRiderId: riderId, isDeleted: false, customerMealStatus: flow.from },
-                { $set: { customerMealStatus: flow.to, [flow.orderTimeField]: updatedAt } },
+                { $set: orderChanges },
                 { new: true, session }
             )
                 .select('orderNumber customerMealStatus customerId kitchenId')
@@ -491,6 +525,26 @@ const reviewRider = async (userId, status, reason) => {
         .lean();
 };
 
+// Delivered count for each day of the range (Indian time), plus today's count
+const getDeliverySummary = async (riderId, from, to, todayFrom, todayTo) => {
+    const [days, todayCount] = await Promise.all([
+        Delivery.aggregate([
+            { $match: { riderId, status: 'delivered', deliveredAt: { $gte: from, $lt: to } } },
+            {
+                $group: {
+                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$deliveredAt', timezone: 'Asia/Kolkata' } },
+                    deliveries: { $sum: 1 },
+                },
+            },
+            { $sort: { _id: 1 } },
+            { $project: { _id: 0, date: '$_id', deliveries: 1 } },
+        ]),
+        Delivery.countDocuments({ riderId, status: 'delivered', deliveredAt: { $gte: todayFrom, $lt: todayTo } }),
+    ]);
+
+    return { days, todayCount };
+};
+
 export {
     registerRider,
     getRider,
@@ -500,6 +554,7 @@ export {
     hasOpenDelivery,
     getAvailableOrders,
     acceptOrder,
+    checkDeliveryOtp,
     updateStatus,
     releaseOrder,
     currentDelivery,
@@ -507,4 +562,5 @@ export {
     getRiderStats,
     getAllRiders,
     reviewRider,
+    getDeliverySummary
 };

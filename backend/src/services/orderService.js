@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import AppError from '../utils/appError.js';
 import * as orderRepository from '../repositories/orderRepository.js';
 import * as addressRepository from '../repositories/addressRepository.js';
+import * as kitchenRepository from '../repositories/kitchenRepository.js';
+import { checkServiceArea } from '../utils/serviceArea.js';
 import * as geocoder from '../utils/geocoder.js';
 import { getCachedRoute } from '../utils/roadRoute.js';
 import { getPhotoUrl } from '../config/cloudinary.js';
@@ -36,25 +38,39 @@ const createOrder = async (user, body) => {
         throw new AppError('All meals in one order must be from the same kitchen', 400);
     }
 
+    // 4. Phase one: only addresses inside the kitchen's delivery radius can order
+    const kitchen = await kitchenRepository.getMyKitchen(kitchenId);
+    if (!kitchen || kitchen.location?.latitude == null) {
+        throw new AppError('This kitchen is not ready to take orders yet', 400);
+    }
+
+    const area = checkServiceArea(kitchen, address);
+    if (!area.deliverable) {
+        throw new AppError(
+            `Sorry, we do not deliver to this address yet. We currently deliver within ${area.radiusKm} km of our kitchen`,
+            422
+        );
+    }
+
+    // The delivery OTP is not created here. It is created when the rider marks the order picked up
     const orderData = {
         customerId: user._id,
         addressId: address._id,
-        paymentMethod: body.paymentMethod,
-        paymentStatus: 'success',
+        paymentStatus: 'pending',
         kitchenId,
         totalAmountInr: orderItems.reduce((sum, item) => sum + item.totalPriceInr, 0),
         sponsoredMealsCount: orderItems.reduce((sum, item) => sum + item.sponsoredChildMeals, 0),
     };
 
-    // 4. Random order number, try again if it already exists
+    // 5. Random order number, try again if it already exists
     for (let attempt = 1; attempt <= 3; attempt += 1) {
         const orderNumber = `ZH-ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         try {
             const { order, items } = await orderRepository.createOrder({ ...orderData, orderNumber }, orderItems);
-            const created = { ...order, items };
 
-            // 5. Tell this order's kitchen (and admins) at once. Runs only after the order and items are saved
-            notifyNewOrder(created);
+            // The delivery code never leaves the server at this stage
+            const { deliveryOtp, deliveryOtpAttempts, ...safeOrder } = order;
+            const created = { ...safeOrder, items };
 
             return created;
         } catch (error) {
@@ -64,12 +80,44 @@ const createOrder = async (user, body) => {
     throw new AppError('Could not create the order, please try again', 409);
 };
 
-const getCheckoutDetails = async (user) => {
-    const addresses = await addressRepository.getMyAddresses(user._id);
+const completeOrderPayment = async (orderId, customerId, payment) => {
+    const currentOrder = await orderRepository.getOrderForPayment(orderId, customerId);
+    if (!currentOrder) throw new AppError('Order not found', 404);
+    if (currentOrder.paymentStatus === 'success' && String(currentOrder.paymentId) !== String(payment._id)) {
+        throw new AppError('This order has already been paid', 409);
+    }
+
+    const order = await orderRepository.completeOrderPayment(
+        orderId,
+        customerId,
+        payment._id,
+        payment.method
+    );
+    if (!order) throw new AppError('Could not confirm payment for this order', 409);
+
+    if (currentOrder.paymentStatus !== 'success') {
+        const items = await orderRepository.getOrderItems(orderId);
+        notifyNewOrder({ ...order, items });
+    }
+    return order;
+};
+
+const getCheckoutDetails = async (user, { kitchenId } = {}) => {
+    const saved = await addressRepository.getMyAddresses(user._id);
+
+    // With a kitchen id, every address says whether that kitchen delivers to it
+    const kitchen = kitchenId ? await kitchenRepository.getMyKitchen(kitchenId) : null;
+    const addresses = saved.map((address) => {
+        if (!kitchen) return address;
+        const { deliverable, distanceKm } = checkServiceArea(kitchen, address);
+        return { ...address, isDeliverable: deliverable, distanceKm };
+    });
+
     return {
         customer: { name: user.name, email: user.email || null, phone: user.phone || '' },
         addresses,
         defaultAddress: addresses.find((address) => address.isDefault) || addresses[0] || null,
+        serviceRadiusKm: kitchen ? (kitchen.serviceRadiusKm ?? 5) : null,
     };
 };
 
@@ -102,61 +150,62 @@ const trackLiveOrder = async (user, orderNumber) => {
                 { status: 'delivered', at: times.deliveredAt || null },
             ];
 
-    // Map data is only needed while the order is still active
-    let destination = null;
-    let kitchen = null;
+    const destination = order.deliveryLocation?.latitude != null ? order.deliveryLocation : null;
+    const kitchenPoint = order.kitchen?.location?.latitude != null ? order.kitchen.location : null;
+    const kitchen = order.kitchen
+        ? { name: order.kitchen.name, address: order.kitchen.address, location: kitchenPoint }
+        : null;
     let rider = null;
     let toKitchen = null;
     let toCustomer = null;
+    let toCustomerIsFallback = false;
     let estimatedDeliveryAt = null;
 
-    if (!isFinished) {
-        destination = order.deliveryLocation?.latitude != null ? order.deliveryLocation : null;
+    const riderInfo = order.delivery?.rider;
+    const riderLocation = riderInfo?.currentLocation || {};
+    const updatedAt = riderLocation.updatedAt ? new Date(riderLocation.updatedAt) : null;
+    const isLocationStale = !updatedAt || Date.now() - updatedAt.getTime() > 2 * 60 * 1000;
 
-        const kitchenPoint = order.kitchen?.location?.latitude != null ? order.kitchen.location : null;
-        if (order.kitchen) {
-            kitchen = { name: order.kitchen.name, address: order.kitchen.address, location: kitchenPoint };
-        }
+    // An old position is never used for a live route, ETA or marker.
+    const riderPoint = riderLocation.latitude != null && !isLocationStale ? riderLocation : null;
 
-        const riderInfo = order.delivery?.rider;
-        const riderLocation = riderInfo?.currentLocation || {};
-        const updatedAt = riderLocation.updatedAt ? new Date(riderLocation.updatedAt) : null;
-        const isLocationStale = !updatedAt || Date.now() - updatedAt.getTime() > 2 * 60 * 1000;
+    if (riderInfo) {
+        rider = {
+            name: riderInfo.name,
+            phone: riderInfo.phone,
+            vehicleType: riderInfo.vehicleType,
+            vehicleNumber: riderInfo.vehicleNumber,
+            status: order.delivery.status,
+            acceptedAt: order.delivery.acceptedAt || null,
+            pickedUpAt: order.delivery.pickedUpAt || null,
+            currentLocation: {
+                latitude: riderPoint ? riderLocation.latitude : null,
+                longitude: riderPoint ? riderLocation.longitude : null,
+                heading: riderPoint ? (riderLocation.heading ?? null) : null,
+                updatedAt,
+            },
+            isLocationStale,
+        };
+    }
 
-        // An old position is never used for the route, the ETA or the marker
-        const riderPoint = riderLocation.latitude != null && !isLocationStale ? riderLocation : null;
-
-        if (riderInfo) {
-            rider = {
-                name: riderInfo.name,
-                phone: riderInfo.phone,
-                vehicleType: riderInfo.vehicleType,
-                vehicleNumber: riderInfo.vehicleNumber,
-                status: order.delivery.status,
-                acceptedAt: order.delivery.acceptedAt || null,
-                pickedUpAt: order.delivery.pickedUpAt || null,
-                currentLocation: {
-                    latitude: riderPoint ? riderLocation.latitude : null,
-                    longitude: riderPoint ? riderLocation.longitude : null,
-                    heading: riderPoint ? (riderLocation.heading ?? null) : null,
-                    updatedAt,
-                },
-                isLocationStale,
-            };
-        }
-
-        // Routes (a route is null when the routing server fails, so every use below is guarded)
-        if (destination && status === 'outfordelivery' && riderPoint) {
+    // Keep a kitchen-to-customer route visible while the rider's GPS is unavailable.
+    if (destination && status === 'outfordelivery') {
+        if (riderPoint) {
             toCustomer = await getCachedRoute(order.orderNumber, 'rider-to-customer', riderPoint, destination);
-        } else if (destination && status !== 'outfordelivery' && kitchenPoint) {
-            if (riderPoint) {
-                toKitchen = await getCachedRoute(order.orderNumber, 'rider-to-kitchen', riderPoint, kitchenPoint);
-            }
+        } else if (kitchenPoint) {
             toCustomer = await getCachedRoute(order.orderNumber, 'kitchen-to-customer', kitchenPoint, destination);
+            toCustomerIsFallback = Boolean(toCustomer);
         }
+    } else if (destination && status !== 'outfordelivery' && status !== 'cancelled' && kitchenPoint) {
+        if (!isFinished && riderPoint) {
+            toKitchen = await getCachedRoute(order.orderNumber, 'rider-to-kitchen', riderPoint, kitchenPoint);
+        }
+        toCustomer = await getCachedRoute(order.orderNumber, 'kitchen-to-customer', kitchenPoint, destination);
+    }
 
+    if (!isFinished) {
         // Estimated delivery time
-        if (status === 'outfordelivery' && toCustomer) {
+        if (status === 'outfordelivery' && toCustomer && !toCustomerIsFallback) {
             estimatedDeliveryAt = new Date(Date.now() + toCustomer.durationSeconds * 1000);
         } else if (status === 'readyforpickup' && toKitchen && toCustomer) {
             estimatedDeliveryAt = new Date(Date.now() + (toKitchen.durationSeconds + toCustomer.durationSeconds) * 1000);
@@ -179,10 +228,13 @@ const trackLiveOrder = async (user, orderNumber) => {
         destination,
         kitchen,
         rider,
+        deliveryPhotoUrl: order.delivery?.photoUrl || getPhotoUrl(order.delivery?.photoPublicId) || null,
         routes: { toKitchen, toCustomer },
         items: order.items,
         canEditDetails: status === 'confirmed' || status === 'preparing',
         canCancel: status === 'confirmed' && order.paymentStatus !== 'success',
+        // The code exists only after pickup, and is shown only while the order is out for delivery
+        deliveryOtp: status === 'outfordelivery' ? order.deliveryOtp || null : null,
     };
 };
 
@@ -196,6 +248,23 @@ const cancelOrder = async (user, orderNumber) => {
 const updateDeliveryDetails = async (user, orderNumber, { addressId }) => {
     const address = await addressRepository.getAddress(user._id, addressId);
     if (!address) throw new AppError('Address not found', 404);
+
+    // The new address must also be inside the kitchen's delivery radius
+    const current = await orderRepository.getOrderKitchenId(orderNumber, user._id);
+    if (!current) throw new AppError('Order not found or can no longer be changed', 404);
+
+    const kitchen = await kitchenRepository.getMyKitchen(current.kitchenId);
+    if (!kitchen || kitchen.location?.latitude == null) {
+        throw new AppError('This kitchen is not ready to take orders yet', 400);
+    }
+
+    const area = checkServiceArea(kitchen, address);
+    if (!area.deliverable) {
+        throw new AppError(
+            `Sorry, we do not deliver to this address yet. We currently deliver within ${area.radiusKm} km of our kitchen`,
+            422
+        );
+    }
 
     const order = await orderRepository.updateDeliveryDetails(orderNumber, user._id, address._id);
     if (!order) throw new AppError('Order not found or can no longer be changed', 404);
@@ -247,6 +316,7 @@ const getOrderStats = async () => {
 
 export {
     createOrder,
+    completeOrderPayment,
     getCheckoutDetails,
     getMyOrders,
     reverseGeocode,

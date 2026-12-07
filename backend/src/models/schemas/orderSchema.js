@@ -5,7 +5,12 @@ const orderSchema = new mongoose.Schema(
     orderNumber: { type: String, required: true, unique: true, uppercase: true, trim: true },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     addressId: { type: mongoose.Schema.Types.ObjectId, ref: 'Address', required: true },
-    paymentMethod: { type: String, enum: ['upi', 'card', 'netbanking'], required: true },
+    paymentMethod: {
+      type: String,
+      enum: ['pending', 'upi', 'card', 'netbanking', 'wallet', 'emi', 'paylater'],
+      default: 'pending',
+      required: true,
+    },
     paymentStatus: { type: String, enum: ['pending', 'success', 'failed'], default: 'pending' },
     paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
     totalAmountInr: { type: Number, required: true, min: 0 },
@@ -24,6 +29,8 @@ const orderSchema = new mongoose.Schema(
       cancelledAt: { type: Date, default: null },
     },
     estimatedDeliveryAt: { type: Date, default: null },
+    deliveryOtp: { type: String, select: false, default: null },
+    deliveryOtpAttempts: { type: Number, default: 0, min: 0 },
 
     kitchenId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     assignedRiderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Rider', default: null },

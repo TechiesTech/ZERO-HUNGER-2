@@ -76,6 +76,29 @@ const createOrder = async (orderData, orderItems) => {
     }
 };
 
+const getOrderForPayment = (orderId, customerId) =>
+    Order.findOne({ _id: orderId, customerId, isDeleted: false })
+        .select('_id customerId totalAmountInr paymentStatus paymentId paymentMethod customerMealStatus orderNumber kitchenId createdAt')
+        .lean();
+
+const completeOrderPayment = (orderId, customerId, paymentId, paymentMethod) =>
+    Order.findOneAndUpdate(
+        {
+            _id: orderId,
+            customerId,
+            isDeleted: false,
+            $or: [
+                { paymentStatus: 'pending', customerMealStatus: 'confirmed' },
+                { paymentStatus: 'success', paymentId },
+            ],
+        },
+        { $set: { paymentStatus: 'success', paymentMethod, paymentId } },
+        { new: true, runValidators: true }
+    ).lean();
+
+const getOrderItems = (orderId) =>
+    OrderItem.find({ orderId }).select('productName quantity').lean();
+
 // Orders of one customer with items and delivery address, newest first
 const getMyOrders = async (customerId, skip, limit) => {
     const [result] = await Order.aggregate([
@@ -89,6 +112,17 @@ const getMyOrders = async (customerId, skip, limit) => {
                     itemStage,
                     ...addressStages,
                     {
+                        $set: {
+                            deliveryOtp: {
+                                $cond: {
+                                    if: { $eq: ['$customerMealStatus', 'outfordelivery'] },
+                                    then: '$deliveryOtp',
+                                    else: null,
+                                },
+                            },
+                        },
+                    },
+                    {
                         $unset: [
                             'customerId',
                             'paymentId',
@@ -97,6 +131,7 @@ const getMyOrders = async (customerId, skip, limit) => {
                             'isDeleted',
                             'deletedAt',
                             'items.orderId',
+                            'deliveryOtpAttempts',
                         ],
                     },
                 ],
@@ -146,7 +181,8 @@ const trackLiveOrder = async (orderNumber, customerId) => {
                 localField: '_id',
                 foreignField: 'orderId',
                 pipeline: [
-                    { $match: { isOpen: true } },
+                    { $sort: { createdAt: -1 } },
+                    { $limit: 1 },
                     {
                         $lookup: {
                             from: 'riders',
@@ -182,6 +218,8 @@ const trackLiveOrder = async (orderNumber, customerId) => {
                             status: 1,
                             acceptedAt: 1,
                             pickedUpAt: 1,
+                            photoUrl: 1,
+                            photoPublicId: 1,
                             rider: { $arrayElemAt: ['$rider', 0] },
                         },
                     },
@@ -200,6 +238,7 @@ const trackLiveOrder = async (orderNumber, customerId) => {
                 sponsoredMealsCount: 1,
                 createdAt: 1,
                 estimatedDeliveryAt: 1,
+                deliveryOtp: 1,
                 statusTimestamps: 1,
                 deliveryLocation: '$deliveryAddress.location',
                 kitchen: { $arrayElemAt: ['$kitchen', 0] },
@@ -255,6 +294,11 @@ const updateDeliveryDetails = async (orderNumber, customerId, addressId) => {
         .lean();
 };
 
+// The kitchen of one of this customer's orders (used to check a new delivery address)
+const getOrderKitchenId = async (orderNumber, customerId) => {
+    return Order.findOne({ orderNumber, customerId, isDeleted: false }).select('kitchenId').lean();
+};
+
 // Admin list with customer name, phone and delivery address
 const getAllOrders = async (filter, skip, limit) => {
     const [result] = await Order.aggregate([
@@ -262,7 +306,7 @@ const getAllOrders = async (filter, skip, limit) => {
         { $sort: { createdAt: -1 } },
         {
             $facet: {
-                orders: [{ $skip: skip }, { $limit: limit }, ...customerStages, ...addressStages],
+                orders: [{ $skip: skip }, { $limit: limit }, ...customerStages, ...addressStages, { $unset: ['deliveryOtp'] }],
                 total: [{ $count: 'count' }],
             },
         },
@@ -277,6 +321,7 @@ const getOrderById = async (orderId) => {
         itemStage,
         ...customerStages,
         ...addressStages,
+        { $unset: ['deliveryOtp'] },
         {
             $lookup: {
                 from: 'deliveries',
@@ -343,7 +388,11 @@ export {
     trackLiveOrder,
     cancelOrder,
     updateDeliveryDetails,
+    getOrderKitchenId,
     getAllOrders,
     getOrderById,
     getOrderStats,
+    getOrderForPayment,
+    completeOrderPayment,
+    getOrderItems,
 };

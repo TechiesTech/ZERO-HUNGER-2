@@ -97,16 +97,47 @@ export function Profile() {
 
   const handleAutoDetectLocation = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      setFeedback({ type: 'error', message: 'Geolocation is not supported by your browser.' });
       return;
     }
 
     setDetectingGps(true);
+    setFeedback(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(6)));
-        setLongitude(Number(pos.coords.longitude.toFixed(6)));
-        setDetectingGps(false);
+      async (pos) => {
+        const point = {
+          latitude: Number(pos.coords.latitude.toFixed(6)),
+          longitude: Number(pos.coords.longitude.toFixed(6)),
+        };
+        setLatitude(point.latitude);
+        setLongitude(point.longitude);
+
+        try {
+          const response = await kitchenApi.reverseGeocode(point);
+          const resolvedAddress = response.data.address?.formatted?.trim();
+          if (!resolvedAddress) {
+            setFeedback({
+              type: 'error',
+              message: 'GPS coordinates detected, but no address was found. Enter the kitchen address manually.',
+            });
+            return;
+          }
+
+          setAddress(resolvedAddress);
+          setFeedback({
+            type: 'success',
+            message: 'Address detected from GPS. Review it and save your profile.',
+          });
+        } catch (err) {
+          setFeedback({
+            type: 'error',
+            message: err instanceof Error
+              ? `GPS coordinates detected, but address lookup failed: ${err.message}`
+              : 'GPS coordinates detected, but address lookup failed.',
+          });
+        } finally {
+          setDetectingGps(false);
+        }
       },
       (err) => {
         alert(`Failed to detect GPS location: ${err.message}`);
@@ -339,6 +370,12 @@ export function Profile() {
               {detectingGps ? 'Detecting GPS...' : 'Auto-Detect Current GPS Coordinates'}
             </button>
           </div>
+
+          {profile?.serviceRadiusKm && (
+            <div className="pt-2 text-xs text-white/40">
+              Delivery radius: {profile.serviceRadiusKm} km (set by admin)
+            </div>
+          )}
         </div>
 
         <div className="pt-4 border-t border-white/8 flex items-center justify-between">

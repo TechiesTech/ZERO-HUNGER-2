@@ -7,7 +7,14 @@ const addressToString = (address: any): string => {
   if (!address) return '';
   if (typeof address === 'string') return address;
   if (typeof address === 'object') {
-    const parts = [address.addressLine1, address.area, address.city, address.state].filter(Boolean);
+    const parts = [
+      address.addressLine1,
+      address.addressLine2,
+      address.area,
+      address.city,
+      address.state,
+      address.pincode,
+    ].filter(Boolean);
     return parts.join(', ');
   }
   return String(address);
@@ -62,7 +69,7 @@ export const AvailableOrders: React.FC<AvailableOrdersProps> = ({
           {orders.map((order) => (
             <div
               key={order.orderNumber}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 shadow-lg"
+              className="relative bg-zinc-900 border border-zinc-800 border-t-2 border-t-[#49E619] rounded-2xl p-4 shadow-[0_-4px_20px_rgba(73,230,25,0.12),0_4px_20px_rgba(0,0,0,0.4)]"
             >
               {/* Header - Order # and Amount */}
               <div className="flex items-center justify-between mb-3">
@@ -102,7 +109,9 @@ export const AvailableOrders: React.FC<AvailableOrdersProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-zinc-200">Customer Delivery</p>
-                    <p className="text-xs text-zinc-500 truncate">{addressToString(order.deliveryAddress)}</p>
+                    <p className="text-xs text-zinc-500 truncate">
+                      {order.deliveryArea || addressToString(order.deliveryAddress)}
+                    </p>
                   </div>
                 </div>
               </div>
