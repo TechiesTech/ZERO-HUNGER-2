@@ -41,22 +41,117 @@ const toPoint = (latitude, longitude) => {
     return { latitude: Number(lat.toFixed(6)), longitude: Number(lon.toFixed(6)) };
 };
 
-// Photon "properties" object -> our address fields
-const photonAddress = (p = {}) => ({
-    addressLine1: [p.housenumber, p.street].filter(Boolean).join(' '),
-    area: p.district || p.locality || '',
-    city: p.city || p.county || '',
-    state: p.state || '',
-    pincode: p.postcode || '',
-});
+const uniqueParts = (parts) => {
+    const seen = new Set();
+    return parts
+        .map((part) => typeof part === 'string' ? part.trim() : '')
+        .filter((part) => {
+            const key = part.toLowerCase();
+            if (!part || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+};
 
-const photonLabel = (p = {}) =>
-    [p.name, p.street, p.district, p.city, p.state, p.postcode].filter(Boolean).join(', ');
+const text = (value) => typeof value === 'string' ? value.trim() : '';
+
+// Photon "properties" object -> our existing address fields
+const photonAddress = (p = {}) => {
+    const name = text(p.name);
+    const street = text(p.street);
+    const streetAddress = [text(p.housenumber), street].filter(Boolean).join(' ');
+    const area = uniqueParts([p.neighbourhood, p.locality, p.suburb, p.district]).join(', ');
+    const nameIsStreetAddress = name && name.toLowerCase() === streetAddress.toLowerCase();
+    return {
+        addressLine1: streetAddress || name,
+        area,
+        landmark: name && !nameIsStreetAddress ? name : '',
+        city: p.city || p.town || p.village || p.municipality || p.county || '',
+        state: p.state || '',
+        pincode: p.postcode || '',
+    };
+};
+
+const photonLabel = (p = {}) => {
+    const name = text(p.name);
+    const street = text(p.street);
+    return uniqueParts([
+        p.housenumber,
+        name && name.toLowerCase() !== street.toLowerCase() ? `near ${name}` : '',
+        p.street,
+        p.neighbourhood,
+        p.locality,
+        p.suburb,
+        p.district,
+        p.city || p.town || p.village || p.municipality || p.county,
+        [p.state, p.postcode].filter(Boolean).join(' '),
+        p.country,
+    ]).join(', ');
+};
+
+const googleAddress = (result = {}, results = [result]) => {
+    const components = Array.isArray(result.address_components) ? result.address_components : [];
+    const component = (...types) =>
+        components.find(({ types: componentTypes = [] }) =>
+            types.some((type) => componentTypes.includes(type))
+        )?.long_name || '';
+    const landmarkComponent = results
+        .flatMap(({ address_components: addressComponents = [] }) => addressComponents)
+        .find(({ types: componentTypes = [] }) =>
+            componentTypes.includes('point_of_interest') || componentTypes.includes('establishment')
+        );
+    const landmarkResult = results.find(({ types: resultTypes = [] }) =>
+        resultTypes.includes('point_of_interest') || resultTypes.includes('establishment')
+    );
+    const landmark = landmarkComponent?.long_name
+        || landmarkResult?.formatted_address?.split(',')[0]?.trim()
+        || '';
+    const streetAddress = [component('street_number'), component('route')].filter(Boolean).join(' ');
+
+    return {
+        addressLine1: streetAddress || component('premise') || component('establishment'),
+        area: uniqueParts([
+            component('neighborhood'),
+            component('sublocality_level_2'),
+            component('sublocality_level_1'),
+            component('sublocality'),
+        ]).join(', '),
+        landmark,
+        city: component('locality') || component('postal_town') || component('administrative_area_level_3') || '',
+        state: component('administrative_area_level_1'),
+        pincode: component('postal_code'),
+    };
+};
+
+const googleReverseGeocode = async ({ latitude, longitude }) => {
+    const apiKey = process.env.GOOGLE_GEOCODING_API_KEY;
+    if (!apiKey) throw new AppError('Google Geocoding API key is not configured', 503);
+
+    const params = new URLSearchParams({
+        latlng: `${latitude},${longitude}`,
+        key: apiKey,
+        language: 'en',
+        region: 'in',
+    });
+    const data = await fetchJson(`https://maps.googleapis.com/maps/api/geocode/json?${params}`);
+    if (data?.status === 'ZERO_RESULTS') return null;
+    if (data?.status !== 'OK') {
+        throw new AppError(`Google Geocoding API request failed (${data?.status || 'unknown status'})`, 502);
+    }
+
+    const result = data.results?.[0];
+    if (!result) return null;
+    return { ...googleAddress(result, data.results), formatted: result.formatted_address || '' };
+};
 
 // { latitude, longitude } -> address, or null
 const reverseGeocode = async ({ latitude, longitude }) => {
-    const key = `rev:${Number(latitude).toFixed(5)},${Number(longitude).toFixed(5)}`;
+    const provider = (process.env.GEOCODER_PROVIDER || 'photon').trim().toLowerCase();
+    const key = `rev:${provider}:${Number(latitude).toFixed(6)},${Number(longitude).toFixed(6)}`;
     return cached(key, async () => {
+        if (provider === 'google') return googleReverseGeocode({ latitude, longitude });
+        if (provider !== 'photon') throw new AppError('GEOCODER_PROVIDER must be "photon" or "google"', 500);
+
         const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), lang: 'en' });
         const data = await fetchJson(`${PHOTON_URL}/reverse?${params}`);
         const p = data?.features?.[0]?.properties;

@@ -13,6 +13,13 @@ export interface RazorpayCheckoutResponse {
   razorpaySignature: string;
 }
 
+export class RazorpayCheckoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RazorpayCheckoutError';
+  }
+}
+
 interface RazorpayCheckoutOptions {
   key: string;
   amount: number;
@@ -96,11 +103,11 @@ export function openRazorpayCheckout(
         razorpayPaymentId: response.razorpay_payment_id,
         razorpaySignature: response.razorpay_signature,
       }),
-      modal: { ondismiss: () => rejectOnce(new Error('Payment cancelled. You can try again.')) },
+      modal: { ondismiss: () => rejectOnce(new RazorpayCheckoutError('Payment cancelled. You can try again.')) },
     });
 
     checkout.on('payment.failed', (response) => {
-      rejectOnce(new Error(response.error?.description || 'Payment failed. Please try again.'));
+      rejectOnce(new RazorpayCheckoutError(response.error?.description || 'Payment failed. Please try again.'));
     });
     checkout.open();
   });

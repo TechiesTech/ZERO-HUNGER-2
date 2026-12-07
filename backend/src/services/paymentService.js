@@ -25,6 +25,9 @@ export const createRazorpayOrder = async (orderId, customerId) => {
 
   const orderRecord = await orderRepository.getOrderForPayment(orderId, customerId);
   if (!orderRecord) throw new AppError('Order not found', 404);
+  if (orderRecord.customerMealStatus === 'cancelled') {
+    throw new AppError('This order has been cancelled', 409);
+  }
   if (orderRecord.paymentStatus !== 'pending') {
     throw new AppError('This order is not awaiting payment', 409);
   }

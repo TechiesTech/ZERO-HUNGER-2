@@ -58,14 +58,11 @@ export default function AddressSection({
     if (!location) setMessage('Address changed. Confirm its delivery pin again.');
   };
 
-  const applyAddress = (found: Partial<DeliveryAddress>, preserveAddressLine = false) => {
+  const applyAddress = (found: Partial<DeliveryAddress>) => {
     const address = { ...value.address };
     for (const [field] of addressFields) {
       const text = found[field];
-      if (typeof text === 'string' && text.trim()) address[field] = text;
-    }
-    if (preserveAddressLine && value.address.addressLine1) {
-      address.addressLine1 = value.address.addressLine1;
+      if (typeof text === 'string') address[field] = text;
     }
     return address;
   };
@@ -107,23 +104,29 @@ export default function AddressSection({
           latitude: Number(coords.latitude.toFixed(6)),
           longitude: Number(coords.longitude.toFixed(6)),
         };
+        const accuracyMessage = coords.accuracy > 100
+          ? `GPS accuracy is about ${Math.round(coords.accuracy)} m. Adjust the pin if needed.`
+          : '';
         onChange({ ...value, location: point });
-        if (coords.accuracy > 100) {
-          setMessage(`GPS accuracy is about ${Math.round(coords.accuracy)} m. Adjust the pin if needed.`);
-        }
         try {
           const response = await reverseGeocode(point);
           if (requestId !== locationRequestId.current) return;
           if (response.data.address) {
-            if (!confirmGeocodedLocation(response.data.address)) {
-              onChange({ ...value, location: null });
-              setMessage('Pin not confirmed. Choose a location that matches the typed city or PIN code.');
-              return;
-            }
             onChange({
-              address: applyAddress(response.data.address, true),
+              address: applyAddress(response.data.address),
               location: point,
             });
+            setMessage([
+              response.data.address.formatted
+                ? `Address detected: ${response.data.address.formatted}`
+                : 'Address detected. Review the fields below.',
+              accuracyMessage,
+            ].filter(Boolean).join(' '));
+          } else {
+            setMessage([
+              'GPS point selected, but no address was found. Adjust the pin or enter the address manually.',
+              accuracyMessage,
+            ].filter(Boolean).join(' '));
           }
         } catch (error) {
           if (requestId === locationRequestId.current) {
@@ -165,7 +168,7 @@ export default function AddressSection({
           return;
         }
         onChange({
-          address: applyAddress(response.data.address, true),
+          address: applyAddress(response.data.address),
           location,
         });
       }
