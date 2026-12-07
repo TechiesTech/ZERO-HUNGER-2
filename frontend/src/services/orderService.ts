@@ -133,6 +133,37 @@ export interface MyOrdersResponse {
   };
 }
 
+export interface OrderReceiptReport {
+  organization: {
+    name: string;
+    address: string;
+    phone: string;
+    email: string;
+    website: string;
+  };
+  receiptNumber: string;
+  barcodeValue: string;
+  orderNumber: string;
+  status: string;
+  currency: string;
+  paidAt: string;
+  paidAtDisplay: string;
+  customerName: string;
+  paymentMethod: string;
+  transactionReference: string;
+  items: Array<{
+    productName: string;
+    quantity: number;
+    unitPriceInr: number;
+    lineTotalInr: number;
+  }>;
+  subtotalInr: number;
+  totalAmountInr: number;
+  amountInWords: string;
+  sponsoredMealsCount: number;
+  thankYouMessage: string;
+}
+
 function readDeliveryPoint(value: unknown): DeliveryPoint | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const coordinates = value as Record<string, unknown>;
@@ -216,6 +247,13 @@ export interface OrderLookup {
 export async function getMyOrders(page = 1, limit = 10): Promise<MyOrdersResponse> {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   return api.get<MyOrdersResponse>(`/api/orders/getMyOrders?${params.toString()}`);
+}
+
+export async function getOrderReceipt(orderNumber: string): Promise<OrderReceiptReport> {
+  const response = await api.get<{ success: boolean; data: OrderReceiptReport }>(
+    `/api/orders/getReceipt/${encodeURIComponent(orderNumber.trim().toUpperCase())}`,
+  );
+  return response.data;
 }
 
 export async function trackMyOrders(orders: OrderLookup[]): Promise<{ success: boolean; data: Order[] }> {

@@ -27,6 +27,15 @@ const getMyOrders = async (req, res, next) => {
     }
 };
 
+const getReceipt = async (req, res, next) => {
+    try {
+        const data = await orderService.getReceipt(req.user, req.params.orderNumber);
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 const reverseGeocode = async (req, res, next) => {
     try {
         const address = await orderService.reverseGeocode(req.body);
@@ -94,6 +103,7 @@ export {
     createOrder,
     getCheckoutDetails,
     getMyOrders,
+    getReceipt,
     reverseGeocode,
     trackLiveOrder,
     cancelOrder,

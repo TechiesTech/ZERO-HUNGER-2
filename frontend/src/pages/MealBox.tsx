@@ -38,6 +38,7 @@ import { SavedAddressPicker } from '../components/SavedAddressPicker';
 import { EditorialImage } from '../components/EditorialImage';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { PlateToHandsSteps } from '../components/PlateToHandsSteps';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import AddressSection from '../components/AddressSection';
 import LocationPicker from '../components/LocationPicker';
 import { cancelOrder, getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
@@ -124,6 +125,7 @@ export const MealBox: React.FC = () => {
   // Confirmed Order & Token state
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<CharityToken[]>([]);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const isPaymentSuccessful = confirmedOrder?.paymentStatus?.toLowerCase() === 'success';
 
@@ -451,6 +453,7 @@ export const MealBox: React.FC = () => {
       });
 
       completeOrderPayment(result.order.id);
+      setReceiptOpen(true);
       setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
       setConfirmedTokens(result.tokens);
       setCheckoutStep('CONFIRMED');
@@ -892,11 +895,20 @@ export const MealBox: React.FC = () => {
                         : <>Order <strong>{confirmedOrder.orderNumber}</strong> is awaiting payment. No payment has been processed.</>}
                     </p>
                     <Link
-                      to={`/track-order?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber || '')}`}
+                      to={`/track-meal?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber || '')}`}
                       className="mt-3 inline-flex text-sm font-bold text-[#188D44] underline"
                     >
                       View your order status
                     </Link>
+                    {isPaymentSuccessful && (
+                      <button
+                        type="button"
+                        onClick={() => setReceiptOpen(true)}
+                        className="ml-4 mt-3 inline-flex text-sm font-bold text-[#188D44] underline"
+                      >
+                        View receipt
+                      </button>
+                    )}
 
                     {confirmedTokens.length > 0 ? (
                       <div className="mt-5 rounded-[12px] bg-[#122023] text-white p-5">
@@ -981,7 +993,10 @@ export const MealBox: React.FC = () => {
                       )}
                       <button
                         type="button"
-                        onClick={() => setCheckoutStep('CART')}
+                        onClick={() => {
+                          setReceiptOpen(false);
+                          setCheckoutStep('CART');
+                        }}
                         className="w-full py-3 px-4 rounded-[10px] bg-white hover:bg-[#122023] text-[#122023] hover:text-white border border-[#122023]/20 font-mono-tabular text-xs font-bold uppercase tracking-widest transition-colors cursor-pointer"
                       >
                         ORDER ANOTHER MEAL BOX
@@ -1362,6 +1377,15 @@ export const MealBox: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {receiptOpen && confirmedOrder && isPaymentSuccessful && (
+        <OrderReceiptModal
+          order={{
+            orderNumber: confirmedOrder.orderNumber || '',
+          }}
+          onClose={() => setReceiptOpen(false)}
+        />
+      )}
 
       <AuthModal
         isOpen={authModalOpen}

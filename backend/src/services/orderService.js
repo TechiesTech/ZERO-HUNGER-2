@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import AppError from '../utils/appError.js';
 import * as orderRepository from '../repositories/orderRepository.js';
+import * as paymentRepository from '../repositories/paymentRepository.js';
 import * as addressRepository from '../repositories/addressRepository.js';
 import * as kitchenRepository from '../repositories/kitchenRepository.js';
 import { checkServiceArea } from '../utils/serviceArea.js';
@@ -124,6 +125,88 @@ const getCheckoutDetails = async (user, { kitchenId } = {}) => {
 const getMyOrders = async (user, { page, limit }) => {
     const { orders, total } = await orderRepository.getMyOrders(user._id, (page - 1) * limit, limit);
     return { orders, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+};
+
+const numberToWords = (value) => {
+    const ones = [
+        'Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+        'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+        'Seventeen', 'Eighteen', 'Nineteen',
+    ];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const number = Math.floor(value);
+
+    if (number < 20) return ones[number];
+    if (number < 100) return `${tens[Math.floor(number / 10)]}${number % 10 ? ` ${ones[number % 10]}` : ''}`;
+    if (number < 1000) {
+        return `${ones[Math.floor(number / 100)]} Hundred${number % 100 ? ` ${numberToWords(number % 100)}` : ''}`;
+    }
+
+    const groups = [
+        [10000000, 'Crore'],
+        [100000, 'Lakh'],
+        [1000, 'Thousand'],
+    ];
+    const [divisor, label] = groups.find(([size]) => number >= size);
+    const whole = Math.floor(number / divisor);
+    const remainder = number % divisor;
+    return `${numberToWords(whole)} ${label}${remainder ? ` ${numberToWords(remainder)}` : ''}`;
+};
+
+const getReceipt = async (user, orderNumber) => {
+    const order = await orderRepository.getReceiptOrder(orderNumber, user._id);
+    if (!order) throw new AppError('Order not found', 404);
+    if (order.paymentStatus !== 'success') throw new AppError('A receipt is available after successful payment', 409);
+
+    const payment = await paymentRepository.getPaymentByOrderId(order._id);
+    if (!payment || payment.status !== 'success' || !payment.paidAt) {
+        throw new AppError('Payment receipt details are not available', 409);
+    }
+
+    const paidAt = new Date(payment.paidAt);
+    if (Number.isNaN(paidAt.getTime())) throw new AppError('Payment receipt details are invalid', 500);
+    const amount = Math.round(order.totalAmountInr);
+    const receiptNumber = `ZH-RCT-${String(order._id).slice(-12).toUpperCase()}`;
+
+    return {
+        organization: {
+            name: 'Zero Hunger Initiative',
+            address: '',
+            phone: '8919849687',
+            email: 'zerohunger26@gmail.com',
+            website: 'https://hungerfreeworld.org/',
+        },
+        receiptNumber,
+        barcodeValue: receiptNumber,
+        orderNumber: order.orderNumber,
+        status: 'paid',
+        currency: 'INR',
+        paidAt: paidAt.toISOString(),
+        paidAtDisplay: paidAt.toLocaleString('en-IN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true,
+            timeZone: 'Asia/Kolkata',
+        }),
+        customerName: order.customerName || '',
+        paymentMethod: payment.method,
+        transactionReference: payment.transactionReference,
+        items: order.items.map((item) => ({
+            productName: item.productName,
+            quantity: item.quantity,
+            unitPriceInr: item.unitPriceInr,
+            lineTotalInr: item.totalPriceInr,
+        })),
+        subtotalInr: order.items.reduce((sum, item) => sum + item.totalPriceInr, 0),
+        totalAmountInr: amount,
+        amountInWords: `Rupees ${numberToWords(amount)} Only`,
+        sponsoredMealsCount: order.sponsoredMealsCount,
+        thankYouMessage: 'Thank you! We hope to see you again.',
+    };
 };
 
 const reverseGeocode = async (point) => geocoder.reverseGeocode(point);
@@ -319,6 +402,7 @@ export {
     completeOrderPayment,
     getCheckoutDetails,
     getMyOrders,
+    getReceipt,
     reverseGeocode,
     trackLiveOrder,
     cancelOrder,

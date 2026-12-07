@@ -23,6 +23,7 @@ import AddressSection from './AddressSection';
 import LocationPicker from './LocationPicker';
 import { SavedAddressPicker } from './SavedAddressPicker';
 import { useNavigate } from 'react-router-dom';
+import { OrderReceiptModal } from './OrderReceiptModal';
 
 interface CartModalProps {
   isOpen: boolean;
@@ -78,6 +79,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
   const [razorpayLoading, setRazorpayLoading] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<any[]>([]);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [serviceRadiusKm, setServiceRadiusKm] = useState<number | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const isPaymentSuccessful = confirmedOrder?.paymentStatus?.toLowerCase() === 'success';
@@ -352,7 +354,6 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       }
 
       const internalOrderId = result.order.id;
-
       // Create Razorpay order
       setRazorpayLoading(true);
       try {
@@ -374,6 +375,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
         }
         await verifyPayment({ ...checkoutResponse, orderId: internalOrderId });
         completeOrderPayment(internalOrderId);
+        setReceiptOpen(true);
         setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
         setConfirmedTokens(result.tokens);
         setCheckoutStep('CONFIRMED');
@@ -472,11 +474,20 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
                       ? <>Payment for order <strong>{confirmedOrder.orderNumber}</strong> was successful.</>
                       : <>Order <strong>{confirmedOrder.orderNumber}</strong> is awaiting payment.</>}
                   </p>
+                  {isPaymentSuccessful && (
+                    <button
+                      type="button"
+                      onClick={() => setReceiptOpen(true)}
+                      className="mt-3 ml-4 text-sm font-bold text-[#188D44] underline cursor-pointer"
+                    >
+                      View receipt
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
-                      navigate(`/track-order?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber || '')}&email=${encodeURIComponent(confirmedOrder.customerEmail)}`);
+                      navigate(`/track-meal?orderNumber=${encodeURIComponent(confirmedOrder.orderNumber || '')}&email=${encodeURIComponent(confirmedOrder.customerEmail)}`);
                     }}
                     className="mt-3 text-sm font-bold text-[#188D44] underline cursor-pointer"
                   >
@@ -512,6 +523,7 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
                   <button
                     type="button"
                     onClick={() => {
+                      setReceiptOpen(false);
                       setCheckoutStep('CART');
                       clearCart();
                     }}
@@ -800,6 +812,12 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
               )}
             </div>
           </motion.div>
+          {receiptOpen && confirmedOrder && isPaymentSuccessful && (
+            <OrderReceiptModal
+              order={confirmedOrder}
+              onClose={() => setReceiptOpen(false)}
+            />
+          )}
         </div>
       )}
     </AnimatePresence>
