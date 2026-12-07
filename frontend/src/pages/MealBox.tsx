@@ -38,7 +38,7 @@ import { SavedAddressPicker } from '../components/SavedAddressPicker';
 import { EditorialImage } from '../components/EditorialImage';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { PlateToHandsSteps } from '../components/PlateToHandsSteps';
-import { OrderReceiptModal, type OrderReceiptItem } from '../components/OrderReceiptModal';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import AddressSection from '../components/AddressSection';
 import LocationPicker from '../components/LocationPicker';
 import { cancelOrder, getCheckoutDetails, type DeliveryAddress, type DeliveryPoint } from '../services/orderService';
@@ -125,7 +125,6 @@ export const MealBox: React.FC = () => {
   // Confirmed Order & Token state
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<CharityToken[]>([]);
-  const [receiptItems, setReceiptItems] = useState<OrderReceiptItem[]>([]);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const isPaymentSuccessful = confirmedOrder?.paymentStatus?.toLowerCase() === 'success';
@@ -424,11 +423,6 @@ export const MealBox: React.FC = () => {
       }
       const addressId = selectedAddress?._id || createdAddress?._id;
       if (!addressId) throw new Error('Could not save your delivery address. Please try again.');
-      const orderedItems = cart.map((item) => ({
-        name: item.product.name,
-        quantity: item.quantity,
-        unitPriceInr: item.product.priceInr,
-      }));
       const result = await placeOrder({
         addressId,
         customerName,
@@ -459,7 +453,6 @@ export const MealBox: React.FC = () => {
       });
 
       completeOrderPayment(result.order.id);
-      setReceiptItems(orderedItems);
       setReceiptOpen(true);
       setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
       setConfirmedTokens(result.tokens);
@@ -1389,13 +1382,7 @@ export const MealBox: React.FC = () => {
         <OrderReceiptModal
           order={{
             orderNumber: confirmedOrder.orderNumber || '',
-            customerName: confirmedOrder.customerName,
-            customerEmail: confirmedOrder.customerEmail,
-            totalAmountInr: confirmedOrder.totalAmountInr,
-            sponsoredMealsCount: confirmedOrder.sponsoredMealsCount,
-            createdAt: confirmedOrder.createdAt,
           }}
-          items={receiptItems}
           onClose={() => setReceiptOpen(false)}
         />
       )}

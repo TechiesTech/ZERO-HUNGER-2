@@ -5,7 +5,7 @@ import { cancelOrder, getMyOrders } from '../services/orderService';
 import type { DeliveryAddress, MyOrderSummary, OrderItem } from '../services/orderService';
 import { getTrackingData } from '../services/trackingService';
 import type { TrackingData } from '../services/trackingService';
-import { OrderReceiptModal, type OrderReceiptItem } from './OrderReceiptModal';
+import { OrderReceiptModal } from './OrderReceiptModal';
 import { useAuth } from '../context/AuthContext';
 
 interface MyOrdersModalProps {
@@ -139,12 +139,6 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
   const canCancel = tracking?.canCancel === true;
   const paymentStatus = tracking?.paymentStatus ?? selected?.paymentStatus ?? '';
   const isPaymentSuccessful = paymentStatus.toLowerCase() === 'success';
-  const receiptItems: OrderReceiptItem[] = items.map((item) => ({
-    name: item.productName || 'Meal',
-    quantity: item.quantity,
-    unitPriceInr: item.unitPriceInr ?? 0,
-  }));
-
   const openOrder = async (order: MyOrderSummary) => {
     setSelectedId(order._id);
     setReceiptOpen(false);
@@ -476,16 +470,7 @@ export const MyOrdersModal: React.FC<MyOrdersModalProps> = ({ open, onClose }) =
       </div>
       {receiptOpen && selected && isPaymentSuccessful && (
         <OrderReceiptModal
-          order={{
-            orderNumber: selected.orderNumber,
-            customerName: tracking?.customerName || user?.name || '',
-            customerEmail: user?.email || '',
-            totalAmountInr: selected.totalAmountInr,
-            sponsoredMealsCount: selected.sponsoredMealsCount,
-            createdAt: tracking?.placedAt || selected.createdAt,
-            paymentMethod: selected.paymentMethod,
-          }}
-          items={receiptItems}
+          order={{ orderNumber: selected.orderNumber }}
           onClose={() => setReceiptOpen(false)}
         />
       )}

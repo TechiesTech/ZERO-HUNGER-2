@@ -23,7 +23,7 @@ import AddressSection from './AddressSection';
 import LocationPicker from './LocationPicker';
 import { SavedAddressPicker } from './SavedAddressPicker';
 import { useNavigate } from 'react-router-dom';
-import { OrderReceiptModal, type OrderReceiptItem } from './OrderReceiptModal';
+import { OrderReceiptModal } from './OrderReceiptModal';
 
 interface CartModalProps {
   isOpen: boolean;
@@ -79,7 +79,6 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
   const [razorpayLoading, setRazorpayLoading] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
   const [confirmedTokens, setConfirmedTokens] = useState<any[]>([]);
-  const [receiptItems, setReceiptItems] = useState<OrderReceiptItem[]>([]);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [serviceRadiusKm, setServiceRadiusKm] = useState<number | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -355,12 +354,6 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
       }
 
       const internalOrderId = result.order.id;
-      const orderedItems = cart.map((item) => ({
-        name: item.product.name,
-        quantity: item.quantity,
-        unitPriceInr: item.product.priceInr,
-      }));
-
       // Create Razorpay order
       setRazorpayLoading(true);
       try {
@@ -382,7 +375,6 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
         }
         await verifyPayment({ ...checkoutResponse, orderId: internalOrderId });
         completeOrderPayment(internalOrderId);
-        setReceiptItems(orderedItems);
         setReceiptOpen(true);
         setConfirmedOrder({ ...result.order, paymentStatus: 'SUCCESS' });
         setConfirmedTokens(result.tokens);
@@ -823,7 +815,6 @@ export const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, onRequest
           {receiptOpen && confirmedOrder && isPaymentSuccessful && (
             <OrderReceiptModal
               order={confirmedOrder}
-              items={receiptItems}
               onClose={() => setReceiptOpen(false)}
             />
           )}

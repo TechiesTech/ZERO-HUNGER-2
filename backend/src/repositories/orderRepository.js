@@ -143,6 +143,46 @@ const getMyOrders = async (customerId, skip, limit) => {
     return { orders: result.orders, total: result.total[0]?.count || 0 };
 };
 
+const getReceiptOrder = async (orderNumber, customerId) => {
+    const [order] = await Order.aggregate([
+        {
+            $match: {
+                orderNumber: String(orderNumber).trim().toUpperCase(),
+                customerId: toId(customerId),
+                isDeleted: false,
+            },
+        },
+        ...customerStages,
+        itemStage,
+        {
+            $project: {
+                _id: 1,
+                orderNumber: 1,
+                customerName: '$customer.name',
+                paymentStatus: 1,
+                paymentMethod: 1,
+                totalAmountInr: 1,
+                sponsoredMealsCount: 1,
+                createdAt: 1,
+                items: {
+                    $map: {
+                        input: '$items',
+                        as: 'item',
+                        in: {
+                            productName: '$$item.productName',
+                            quantity: '$$item.quantity',
+                            unitPriceInr: '$$item.unitPriceInr',
+                            totalPriceInr: '$$item.totalPriceInr',
+                        },
+                    },
+                },
+            },
+        },
+    ]);
+
+    return order || null;
+};
+
 const trackLiveOrder = async (orderNumber, customerId) => {
     const [order] = await Order.aggregate([
         {
@@ -404,6 +444,7 @@ export {
     getActiveMeals,
     createOrder,
     getMyOrders,
+    getReceiptOrder,
     trackLiveOrder,
     cancelOrder,
     markPaymentStarted,
