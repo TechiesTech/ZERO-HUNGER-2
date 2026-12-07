@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { kitchenApi } from '../services/kitchenApi';
-import type { KitchenProfile } from '../types';
+import type { KitchenProfile, KitchenProfileAddress } from '../types';
 import { useAuth } from '@core/auth/useAuth';
-import { formatDeliveryAddress } from '../components/formatDeliveryAddress';
 import {
   MapPin,
   Crosshair,
@@ -15,10 +14,19 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+const EMPTY_ADDRESS: KitchenProfileAddress = {
+  addressLine1: '',
+  area: '',
+  landmark: '',
+  city: '',
+  state: '',
+  pincode: '',
+};
+
 export function Profile() {
   const { user, checkAuth } = useAuth();
   const [profile, setProfile] = useState<KitchenProfile | null>(null);
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState<KitchenProfileAddress>(EMPTY_ADDRESS);
   const [latitude, setLatitude] = useState<number | ''>('');
   const [longitude, setLongitude] = useState<number | ''>('');
   const [accountName, setAccountName] = useState(user?.name ?? '');
@@ -39,7 +47,18 @@ export function Profile() {
       const res = await kitchenApi.getProfile();
       if (res.data) {
         setProfile(res.data);
-        setAddress(formatDeliveryAddress(res.data.address));
+        if (typeof res.data.address === 'string') {
+          setAddress({ ...EMPTY_ADDRESS, addressLine1: res.data.address });
+        } else {
+          setAddress({
+            addressLine1: res.data.address?.addressLine1 ?? '',
+            area: res.data.address?.area ?? '',
+            landmark: res.data.address?.landmark ?? '',
+            city: res.data.address?.city ?? '',
+            state: res.data.address?.state ?? '',
+            pincode: res.data.address?.pincode ?? '',
+          });
+        }
         setLatitude(res.data.location?.latitude ?? '');
         setLongitude(res.data.location?.longitude ?? '');
       }
@@ -114,8 +133,8 @@ export function Profile() {
 
         try {
           const response = await kitchenApi.reverseGeocode(point);
-          const resolvedAddress = response.data.address?.formatted?.trim();
-          if (!resolvedAddress) {
+          const foundAddress = response.data.address;
+          if (!foundAddress) {
             setFeedback({
               type: 'error',
               message: 'GPS coordinates detected, but no address was found. Enter the kitchen address manually.',
@@ -123,10 +142,17 @@ export function Profile() {
             return;
           }
 
-          setAddress(resolvedAddress);
+          setAddress({
+            addressLine1: foundAddress.addressLine1?.trim() || '',
+            area: foundAddress.area?.trim() || '',
+            landmark: foundAddress.landmark?.trim() || '',
+            city: foundAddress.city?.trim() || '',
+            state: foundAddress.state?.trim() || '',
+            pincode: foundAddress.pincode?.trim() || '',
+          });
           setFeedback({
             type: 'success',
-            message: 'Address detected from GPS. Review it and save your profile.',
+            message: 'Address details detected from GPS. Review the fields and complete any missing details before saving.',
           });
         } catch (err) {
           setFeedback({
@@ -149,8 +175,28 @@ export function Profile() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address.trim() || latitude === '' || longitude === '') {
-      setFeedback({ type: 'error', message: 'Enter the kitchen address, latitude, and longitude.' });
+    const requiredAddressFields = [
+      address.addressLine1.trim(),
+      address.area.trim(),
+      address.city.trim(),
+      address.state.trim(),
+    ];
+    if (
+      requiredAddressFields.some((value) => !value) ||
+      !/^\d{6}$/.test(address.pincode.trim()) ||
+      latitude === '' ||
+      longitude === '' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      setFeedback({
+        type: 'error',
+        message: 'Enter the street address, area, city, state, a 6-digit PIN code, and valid GPS coordinates.',
+      });
       return;
     }
 
@@ -159,7 +205,14 @@ export function Profile() {
 
     try {
       const payload = {
-        address,
+        address: {
+          addressLine1: address.addressLine1.trim(),
+          area: address.area.trim(),
+          landmark: address.landmark.trim(),
+          city: address.city.trim(),
+          state: address.state.trim(),
+          pincode: address.pincode.trim(),
+        },
         location: {
           latitude: Number(latitude),
           longitude: Number(longitude),
@@ -310,20 +363,32 @@ export function Profile() {
         </div>
 
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-white/70 uppercase tracking-wider mb-1.5">
-              Physical Street Address *
-            </label>
-            <textarea
-              rows={3}
-              required
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[#080808] border border-white/10 rounded-xl text-white text-xs placeholder-white/30 focus:outline-none focus:border-[#49E619]/50 transition-colors leading-relaxed"
-              placeholder="e.g. Shop No 4, Gandhi Road, T Nagar, Chennai - 600017"
-            />
-            <p className="text-[11px] text-white/40 mt-1">
-              Used by delivery partners to locate the pickup point.
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {([
+              ['addressLine1', 'Street address', 'Shop No 4, Gandhi Road'],
+              ['area', 'Area', 'T Nagar'],
+              ['landmark', 'Landmark (optional)', 'Near the main entrance'],
+              ['city', 'City', 'Hyderabad'],
+              ['state', 'State', 'Telangana'],
+              ['pincode', 'PIN code', '500082'],
+            ] as const).map(([field, label, placeholder]) => (
+              <label key={field} className="block text-xs font-medium text-white/70">
+                {label}{field !== 'landmark' ? ' *' : ''}
+                <input
+                  type="text"
+                  required={field !== 'landmark'}
+                  maxLength={field === 'addressLine1' ? 200 : field === 'area' || field === 'landmark' ? 100 : field === 'city' || field === 'state' ? 80 : 6}
+                  inputMode={field === 'pincode' ? 'numeric' : undefined}
+                  pattern={field === 'pincode' ? '\\d{6}' : undefined}
+                  value={address[field]}
+                  onChange={(e) => setAddress((current) => ({ ...current, [field]: e.target.value }))}
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080808] px-3 py-2.5 text-sm text-white outline-none focus:border-[#49E619]/50"
+                  placeholder={placeholder}
+                />
+              </label>
+            ))}
+            <p className="sm:col-span-2 text-[11px] text-white/40">
+              Used by delivery partners to locate the pickup point. GPS detection fills these fields when the geocoder provides them.
             </p>
           </div>
 
@@ -335,6 +400,8 @@ export function Profile() {
               <input
                 type="number"
                 step="any"
+                min="-90"
+                max="90"
                 required
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value === '' ? '' : Number(e.target.value))}
@@ -350,6 +417,8 @@ export function Profile() {
               <input
                 type="number"
                 step="any"
+                min="-180"
+                max="180"
                 required
                 value={longitude}
                 onChange={(e) => setLongitude(e.target.value === '' ? '' : Number(e.target.value))}
