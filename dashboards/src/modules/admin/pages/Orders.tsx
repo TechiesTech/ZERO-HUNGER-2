@@ -249,30 +249,32 @@ function AdminOrders(): React.ReactElement {
         </div>
       )}
       {/* Filters */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
-          <input
-            type="text"
-            placeholder="Search order number…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#0D1719] border border-white/10 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-[#4EDBE2]/50"
-          />
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30" />
+            <input
+              type="text"
+              placeholder="Search order number…"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#0D1719] border border-white/10 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-[#4EDBE2]/50"
+            />
+          </div>
+          <select value={filterPayment} onChange={(event) => { setFilterPayment(event.target.value); setPage(1); }} className="rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2.5 text-sm text-white">
+            <option value="">All payment statuses</option>
+            <option value="pending">Pending</option>
+            <option value="success">Success</option>
+            <option value="failed">Failed</option>
+          </select>
+          <label className="flex items-center gap-2 rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2 text-xs text-white/50">
+            From <input aria-label="From date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} className="min-w-0 flex-1 bg-transparent text-white" />
+          </label>
+          <label className="flex items-center gap-2 rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2 text-xs text-white/50">
+            To <input aria-label="To date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} className="min-w-0 flex-1 bg-transparent text-white" />
+          </label>
         </div>
-        <select value={filterPayment} onChange={(event) => { setFilterPayment(event.target.value); setPage(1); }} className="rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2.5 text-sm text-white">
-          <option value="">All payment statuses</option>
-          <option value="pending">Pending</option>
-          <option value="success">Success</option>
-          <option value="failed">Failed</option>
-        </select>
-        <label className="flex items-center gap-2 rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2 text-xs text-white/50">
-          From <input aria-label="From date" type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} className="min-w-0 flex-1 bg-transparent text-white" />
-        </label>
-        <label className="flex items-center gap-2 rounded-xl bg-[#0D1719] border border-white/10 px-3 py-2 text-xs text-white/50">
-          To <input aria-label="To date" type="date" value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} className="min-w-0 flex-1 bg-transparent text-white" />
-        </label>
-        <div className="flex gap-1.5 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           {['ALL', 'confirmed', 'preparing', 'readyforpickup', 'out_for_delivery', 'delivered', 'cancelled'].map((status) => (
             <button
               key={status}
