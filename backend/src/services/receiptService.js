@@ -18,13 +18,18 @@ const IST_DATE_FORMAT = new Intl.DateTimeFormat('en-IN', {
 
 const THANK_YOU_MESSAGE = 'Thank you! We hope to see you again.';
 
+const ORGANIZATION_CONTACT = Object.freeze({
+    email: 'zerohunger26@gmail.com',
+    phone: '8919849687',
+    website: 'https://hungerfreeworld.org/',
+});
+
 const organization = () => ({
     name: process.env.ORG_NAME || 'Zero Hunger Initiative',
     address: process.env.ORG_ADDRESS || '',
-    phone: process.env.ORG_PHONE || '',
-    email: process.env.ORG_EMAIL || '',
-    website: process.env.ORG_WEBSITE || '',
-    logoUrl: process.env.ORG_LOGO_URL || '',
+    phone: ORGANIZATION_CONTACT.phone,
+    email: ORGANIZATION_CONTACT.email,
+    website: ORGANIZATION_CONTACT.website,
 });
 
 const loadReceipt = async (orderNumber, customerId) => {

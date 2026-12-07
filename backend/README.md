@@ -115,15 +115,14 @@ can view the receipt through the authenticated receipt endpoint.
 Enable Razorpay automatic capture. Payments that are only `authorized` are not
 treated as paid and do not receive a receipt.
 
-Set these optional organization details in the backend environment:
+The organization email, phone, and website are defined in the receipt service.
+The organization name and address can optionally be configured in the backend
+environment. The frontend can use its existing logo asset when rendering the
+receipt.
 
 ```env
 ORG_NAME=Zero Hunger Initiative
 ORG_ADDRESS=
-ORG_PHONE=
-ORG_EMAIL=
-ORG_WEBSITE=
-ORG_LOGO_URL=
 ```
 
 Customer receipt endpoints use the authenticated customer's account:
