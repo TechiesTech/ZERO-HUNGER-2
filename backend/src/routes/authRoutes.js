@@ -20,18 +20,29 @@ import {
     getMe,
     changePassword,
 } from '../controllers/authController.js';
+import {
+    registerLimiter,
+    verifyCodeLimiter,
+    codeIpLimiter,
+    codeEmailLimiter,
+    loginIpLimiter,
+    loginAccountLimiter,
+    changePasswordLimiter,
+} from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
-router.post('/register', validate(registerSchema), register);
-router.post('/verifyEmail', validate(verifyEmailSchema), verifyEmail);
-router.post('/resendCode', validate(emailSchema), resendCode);
-router.post('/login', validate(loginSchema), login);
-router.post('/forgotPassword', validate(emailSchema), forgotPassword);
-router.post('/resetPassword', validate(resetPasswordSchema), resetPassword);
+// Limiters that read req.body run AFTER validate(), so they see the cleaned values
+router.post('/register', validate(registerSchema), registerLimiter, register);
+router.post('/verifyEmail', validate(verifyEmailSchema), verifyCodeLimiter, verifyEmail);
+router.post('/resendCode', validate(emailSchema), codeIpLimiter, codeEmailLimiter, resendCode);
+router.post('/login', validate(loginSchema), loginIpLimiter, loginAccountLimiter, login);
+router.post('/forgotPassword', validate(emailSchema), codeIpLimiter, codeEmailLimiter, forgotPassword);
+router.post('/resetPassword', validate(resetPasswordSchema), verifyCodeLimiter, resetPassword);
 
 router.post('/logout', logout);
 router.get('/me', authenticate, getMe);
-router.post('/changePassword', authenticate, validate(changePasswordSchema), changePassword);
+// This limiter reads req.user, so it runs AFTER authenticate
+router.post('/changePassword', authenticate, changePasswordLimiter, validate(changePasswordSchema), changePassword);
 
 export default router;

@@ -234,6 +234,7 @@ const trackLiveOrder = async (orderNumber, customerId) => {
                 customerName: '$customer.name',
                 customerMealStatus: 1,
                 paymentStatus: 1,
+                paymentStartedAt: 1,
                 totalAmountInr: 1,
                 sponsoredMealsCount: 1,
                 createdAt: 1,
@@ -271,12 +272,30 @@ const cancelOrder = async (orderNumber, customerId) => {
             isDeleted: false,
             customerMealStatus: 'confirmed',
             paymentStatus: { $ne: 'success' },
+            paymentStartedAt: null,
         },
         { $set: { customerMealStatus: 'cancelled', 'statusTimestamps.cancelledAt': new Date() } },
         { new: true }
     )
         .select('orderNumber customerMealStatus')
         .lean();
+};
+
+// Called just before Razorpay Checkout opens. After this the customer can no longer cancel the order.
+// matchedCount is 0 if the order was cancelled or paid in the meantime
+const markPaymentStarted = async (orderId, customerId) => {
+    return Order.updateOne(
+        { _id: orderId, customerId, isDeleted: false, customerMealStatus: 'confirmed', paymentStatus: 'pending' },
+        { $set: { paymentStartedAt: new Date() } }
+    );
+};
+
+// Used only when the payment order could not be created, so the customer can cancel again
+const clearPaymentStarted = async (orderId, customerId) => {
+    return Order.updateOne(
+        { _id: orderId, customerId, isDeleted: false, paymentStatus: 'pending' },
+        { $set: { paymentStartedAt: null } }
+    );
 };
 
 const updateDeliveryDetails = async (orderNumber, customerId, addressId) => {
@@ -387,6 +406,8 @@ export {
     getMyOrders,
     trackLiveOrder,
     cancelOrder,
+    markPaymentStarted,
+    clearPaymentStarted,
     updateDeliveryDetails,
     getOrderKitchenId,
     getAllOrders,

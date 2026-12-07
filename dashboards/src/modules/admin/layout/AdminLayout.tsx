@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { LayoutDashboard, UtensilsCrossed, ShoppingBag, Bike, LogOut, ChefHat } from 'lucide-react';
 import { useAuth } from '@core/auth/useAuth';
+import { ConfirmDialog } from '@core/ui/ConfirmDialog';
 
 interface NavItem {
   to: string;
@@ -20,11 +21,13 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
 export function AdminLayout(): React.ReactElement {
   const { pathname } = useLocation();
   const { user, logout } = useAuth();
+  const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
   const role = user?.role || 'admin';
   const navItems = ADMIN_NAV_ITEMS;
   const currentPage = navItems.find((n) => pathname.startsWith(n.to))?.label ?? 'Dashboard';
 
-  const handleLogout = async () => {
+  const confirmLogout = async () => {
+    setIsLogoutDialogOpen(false);
     await logout();
   };
 
@@ -33,18 +36,22 @@ export function AdminLayout(): React.ReactElement {
       {/* ── Sidebar ── */}
       <aside className="w-56 flex-shrink-0 flex flex-col bg-[#0D1719] border-r border-white/8 sticky top-0 h-screen">
         {/* Logo / brand mark */}
-        <div className="h-16 flex items-center gap-2 px-4 border-b border-white/8">
-          <img
-            src="/image/Logo.png"
-            alt="Zero Hunger"
-            className="h-11 w-11 shrink-0 object-contain"
-          />
-          <span className="text-[#49E619] font-bold text-sm tracking-wider uppercase">
-            ZeroHunger
-          </span>
-          <span className="ml-auto text-[10px] font-medium text-white/40 uppercase tracking-widest">
-            Admin
-          </span>
+        <div className="border-b border-white/8 p-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/image/Logo.png"
+              alt="Zero Hunger"
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <div>
+              <span className="block text-base font-bold tracking-wider uppercase text-white">
+                Zero<span className="text-[#49E619]">Hunger</span>
+              </span>
+              <span className="block text-[10px] font-semibold tracking-widest uppercase text-[#49E619]">
+                Admin
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Navigation */}
@@ -94,7 +101,7 @@ export function AdminLayout(): React.ReactElement {
               {user?.name?.charAt(0).toUpperCase() || 'A'}
             </div>
             <button
-              onClick={handleLogout}
+              onClick={() => setIsLogoutDialogOpen(true)}
               className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-colors"
               title="Logout"
             >
@@ -108,6 +115,15 @@ export function AdminLayout(): React.ReactElement {
           <Outlet />
         </div>
       </main>
+      {isLogoutDialogOpen && (
+        <ConfirmDialog
+          title="Log out?"
+          message="Are you sure you want to log out of your admin account?"
+          confirmLabel="Log out"
+          onCancel={() => setIsLogoutDialogOpen(false)}
+          onConfirm={confirmLogout}
+        />
+      )}
     </div>
   );
 }

@@ -9,10 +9,16 @@ node_modules
 # Build output
 dist
 
-# Environment — NEVER commit real secrets
+# Environment: NEVER commit real secrets
 .env
 .env.*
 !.env.example
+
+# Local test files (login cookies and test passwords)
+cookies.txt
+*cookie*.txt
+login.json
+kitchen.json
 
 # Editor
 .vscode/*
