@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Printer, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import JsBarcode from 'jsbarcode';
 import { getOrderReceipt, type OrderReceiptReport } from '../services/orderService';
@@ -17,6 +18,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
   const [loading, setLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
   const barcodeRef = useRef<SVGSVGElement>(null);
+
+  const handlePrint = () => window.print();
 
   useEffect(() => {
     let active = true;
@@ -52,10 +55,10 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
     });
   }, [receipt?.barcodeValue]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/70 p-3 sm:p-6"
+        className="receipt-print-overlay fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/70 p-3 sm:p-6"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -69,22 +72,91 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
           }
         }}
       >
+        <style>{`
+          @media print {
+            @page {
+              size: 80mm 800mm;
+              margin: 3mm;
+            }
+
+            body * {
+              visibility: hidden !important;
+            }
+
+            html,
+            body {
+              width: 80mm !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+
+            body > *:not(.receipt-print-overlay) {
+              display: none !important;
+            }
+
+            .receipt-print-overlay,
+            .receipt-print-overlay * {
+              visibility: visible !important;
+            }
+
+            .receipt-print-overlay {
+              position: absolute !important;
+              inset: 0 auto auto 0 !important;
+              display: block !important;
+              width: 80mm !important;
+              height: auto !important;
+              overflow: visible !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #fff !important;
+            }
+
+            .receipt-print-paper {
+              position: relative !important;
+              width: 74mm !important;
+              max-width: none !important;
+              max-height: none !important;
+              height: auto !important;
+              overflow: visible !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              box-shadow: none !important;
+              transform: none !important;
+            }
+
+            .receipt-print-controls {
+              display: none !important;
+            }
+          }
+        `}</style>
         <motion.div
           role="dialog"
           aria-modal="true"
           aria-labelledby="order-receipt-title"
           aria-busy={loading}
-          className="relative my-auto max-h-[92vh] w-full max-w-lg overflow-y-auto bg-white px-6 py-7 text-[#292929] shadow-2xl sm:px-9"
+          className="receipt-print-paper relative my-auto max-h-[92vh] w-full max-w-lg overflow-y-auto bg-white px-6 py-7 text-[#292929] shadow-2xl sm:px-9"
           initial={{ opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.98 }}
           transition={{ duration: 0.2 }}
         >
+          <div className="receipt-print-controls">
+            <button
+              type="button"
+              onClick={handlePrint}
+              aria-label="Print or save receipt"
+              title="Print or save receipt"
+              disabled={loading || !receipt || !!error}
+              className="absolute right-12 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[#555] transition-colors hover:bg-[#f1f1f1] hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Printer className="h-5 w-5" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close receipt"
-            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[#555] transition-colors hover:bg-[#f1f1f1] hover:text-black"
+            className="receipt-print-controls absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-[#555] transition-colors hover:bg-[#f1f1f1] hover:text-black"
           >
             <X className="h-5 w-5" />
           </button>
@@ -224,6 +296,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
           )}
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };
