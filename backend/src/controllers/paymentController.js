@@ -31,7 +31,7 @@ const verifyPayment = async (req, res, next) => {
 
 const getPaymentByOrderId = async (req, res, next) => {
   try {
-    const payment = await paymentService.getPaymentByOrderId(req.params.orderId);
+    const payment = await paymentService.getPaymentByOrderId(req.params.orderId, req.user);
     return res.status(200).json({ success: true, data: payment });
   } catch (error) {
     return next(error);

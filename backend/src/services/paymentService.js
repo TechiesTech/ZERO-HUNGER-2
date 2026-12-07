@@ -20,7 +20,7 @@ const requireGateway = () => {
 };
 
 // Step 1: create a Razorpay order (called before opening Checkout)
-export const createRazorpayOrder = async (orderId, customerId) => {
+const createRazorpayOrder = async (orderId, customerId) => {
   requireGateway();
 
   const orderRecord = await orderRepository.getOrderForPayment(orderId, customerId);
@@ -31,6 +31,10 @@ export const createRazorpayOrder = async (orderId, customerId) => {
   if (orderRecord.paymentStatus !== 'pending') {
     throw new AppError('This order is not awaiting payment', 409);
   }
+
+  // From here the customer can no longer cancel. matchedCount 0 means it was cancelled or paid a moment ago
+  const started = await orderRepository.markPaymentStarted(orderId, customerId);
+  if (started.matchedCount === 0) throw new AppError('This order can no longer be paid', 409);
 
   try {
     const order = await razorpay.orders.create({
@@ -48,12 +52,13 @@ export const createRazorpayOrder = async (orderId, customerId) => {
     };
   } catch (error) {
     console.error('Razorpay order creation failed:', error);
+    await orderRepository.clearPaymentStarted(orderId, customerId);
     throw new AppError('Failed to create payment order', 500);
   }
 };
 
 // Step 3: verify the payment after Checkout succeeds
-export const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySignature, orderId, customerId) => {
+const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpaySignature, orderId, customerId) => {
   requireGateway();
 
   const orderRecord = await orderRepository.getOrderForPayment(orderId, customerId);
@@ -116,7 +121,7 @@ export const verifyPayment = async (razorpayOrderId, razorpayPaymentId, razorpay
 };
 
 // Save the payment record in MongoDB
-export const savePayment = async (orderId, paymentData) => {
+const savePayment = async (orderId, paymentData) => {
   try {
     return await paymentRepository.createPayment({
       orderId,
@@ -145,7 +150,13 @@ export const savePayment = async (orderId, paymentData) => {
   }
 };
 
-export const getPaymentByOrderId = async (orderId) => {
+// A customer can read only the payment of their own order. An admin can read any
+const getPaymentByOrderId = async (orderId, user) => {
+  if (!user.roles.includes('admin')) {
+    const ownOrder = await orderRepository.getOrderForPayment(orderId, user._id);
+    if (!ownOrder) throw new AppError('Order not found', 404);
+  }
+
   try {
     return await paymentRepository.getPaymentByOrderId(orderId);
   } catch (error) {
@@ -153,3 +164,5 @@ export const getPaymentByOrderId = async (orderId) => {
     throw new AppError('Failed to fetch payment details', 500);
   }
 };
+
+export { createRazorpayOrder, verifyPayment, savePayment, getPaymentByOrderId };

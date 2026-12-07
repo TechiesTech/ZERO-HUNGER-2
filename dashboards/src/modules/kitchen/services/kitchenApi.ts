@@ -1,5 +1,5 @@
 import { api } from '@core/api/apiClient';
-import type { KitchenDeliveryAddress, KitchenOrder, KitchenProfile, Meal, MealFormData } from '../types';
+import type { KitchenDeliveryAddress, KitchenOrder, KitchenProfile, KitchenProfileAddress, Meal, MealFormData } from '../types';
 
 export const kitchenApi = {
   reverseGeocode: (point: { latitude: number; longitude: number }) =>
@@ -14,7 +14,7 @@ export const kitchenApi = {
       data: { user: { _id: string; name: string; email: string; phone?: string | null } };
     }>('/api/users/updateProfile', payload),
 
-  updateProfile: (payload: { address: string; location: { latitude: number; longitude: number } }) =>
+  updateProfile: (payload: { address: KitchenProfileAddress; location: { latitude: number; longitude: number } }) =>
     api.put<{ success: boolean; data: KitchenProfile }>('/api/kitchen/me', payload),
 
   getProfile: () =>

@@ -49,6 +49,15 @@ export interface KitchenDeliveryAddress {
   pincode?: string;
 }
 
+export interface KitchenProfileAddress extends KitchenDeliveryAddress {
+  addressLine1: string;
+  area: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
 export interface KitchenOrder {
   _id: string;
   orderNumber: string;
@@ -89,7 +98,7 @@ export function isActiveKitchenOrderStatus(
 export interface KitchenProfile {
   _id?: string;
   user?: string;
-  address?: string | KitchenDeliveryAddress;
+  address?: string | KitchenProfileAddress;
   serviceRadiusKm?: number;
   location?: {
     latitude: number;
