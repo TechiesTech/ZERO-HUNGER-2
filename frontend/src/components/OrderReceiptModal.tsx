@@ -17,9 +17,18 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
+  const [printHeightMm, setPrintHeightMm] = useState(220);
   const barcodeRef = useRef<SVGSVGElement>(null);
+  const receiptPaperRef = useRef<HTMLDivElement>(null);
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => {
+    const paper = receiptPaperRef.current;
+    if (!paper) return;
+
+    const heightMm = Math.ceil((paper.scrollHeight * 25.4) / 96);
+    setPrintHeightMm(Math.max(heightMm + 12, 46));
+    window.requestAnimationFrame(() => window.print());
+  };
 
   useEffect(() => {
     let active = true;
@@ -75,8 +84,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
         <style>{`
           @media print {
             @page {
-              size: 80mm 800mm;
-              margin: 3mm;
+              size: 80mm ${printHeightMm}mm;
+              margin: 0;
             }
 
             body * {
@@ -86,8 +95,10 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
             html,
             body {
               width: 80mm !important;
+              height: auto !important;
               margin: 0 !important;
               padding: 0 !important;
+              background: #fff !important;
             }
 
             body > *:not(.receipt-print-overlay) {
@@ -100,13 +111,12 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
             }
 
             .receipt-print-overlay {
-              position: absolute !important;
-              inset: 0 auto auto 0 !important;
+              position: static !important;
               display: block !important;
               width: 80mm !important;
               height: auto !important;
               overflow: visible !important;
-              margin: 0 !important;
+              margin: 0 auto !important;
               padding: 0 !important;
               background: #fff !important;
             }
@@ -118,8 +128,8 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
               max-height: none !important;
               height: auto !important;
               overflow: visible !important;
-              margin: 0 !important;
-              padding: 0 !important;
+              margin: 0 auto !important;
+              padding: 3mm !important;
               box-shadow: none !important;
               transform: none !important;
             }
@@ -130,6 +140,7 @@ export const OrderReceiptModal: React.FC<OrderReceiptModalProps> = ({ order, onC
           }
         `}</style>
         <motion.div
+          ref={receiptPaperRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="order-receipt-title"
