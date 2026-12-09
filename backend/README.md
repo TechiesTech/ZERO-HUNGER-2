@@ -103,6 +103,75 @@ and `authToken` cookie. Configure `JWT_SECRET` and `CODE_SECRET` with at least
 email verification and password-reset codes; the server warns when either is
 missing.
 
+## Payment receipts
+
+After Razorpay confirms a captured payment, the backend saves one receipt number
+on its payment record and emails an HTML receipt to the customer's account
+email. Email delivery failure does not undo a successful payment. The payment
+response includes `receiptEmail.emailStatus` (`sent`, `failed`, or `sending`);
+email is sent automatically after successful payment verification. Customers
+can view the receipt through the authenticated receipt endpoint.
+
+Enable Razorpay automatic capture. Payments that are only `authorized` are not
+treated as paid and do not receive a receipt.
+
+The organization email, phone, and website are defined in the receipt service.
+The organization name and address can optionally be configured in the backend
+environment. The frontend can use its existing logo asset when rendering the
+receipt.
+
+```env
+ORG_NAME=Zero Hunger Initiative
+ORG_ADDRESS=
+```
+
+Customer receipt endpoints use the authenticated customer's account:
+
+- `GET /api/orders/getReceipt/:orderNumber` returns JSON for the manual receipt
+  page. It returns 404 for unpaid orders or orders owned by someone else.
+
+The receipt data includes organization details, receipt and order numbers,
+payment date/method/reference, saved item names and prices, subtotal, total,
+amount in words, sponsored meal count, and `barcodeValue` (the receipt number).
+The frontend can render the barcode and print/save the receipt. This endpoint
+does not return a PDF. The delivery address is omitted because orders currently
+reference an editable saved address rather than storing an order-time copy.
+
+Example `data` returned by `GET /api/orders/getReceipt/:orderNumber`:
+
+```json
+{
+  "receiptNumber": "ZH-RCT-91A4F07C3B22",
+  "barcodeValue": "ZH-RCT-91A4F07C3B22",
+  "orderNumber": "ZH-ORD-A5HH9Y",
+  "status": "paid",
+  "currency": "INR",
+  "paidAt": "2026-12-07T10:12:13.000Z",
+  "paidAtDisplay": "07/12/2026, 03:42:13 pm",
+  "customerName": "Customer Name",
+  "paymentMethod": "upi",
+  "transactionReference": "pay_example",
+  "items": [
+    {
+      "productName": "Vegetable Meal",
+      "quantity": 2,
+      "unitPriceInr": 125,
+      "lineTotalInr": 250
+    }
+  ],
+  "subtotalInr": 250,
+  "totalAmountInr": 250,
+  "amountInWords": "Rupees Two Hundred Fifty Only",
+  "sponsoredMealsCount": 2,
+  "thankYouMessage": "Thank you! We hope to see you again.",
+  "receiptEmailStatus": "sent"
+}
+```
+
+The current payment confirmation depends on the Checkout verification request.
+Until a Razorpay webhook is added, a customer who closes the browser before
+verification may need payment reconciliation before a receipt can be issued.
+
 Before deploying the unified account model, back up the database and run the
 migration against a database copy first (from the `backend` directory):
 

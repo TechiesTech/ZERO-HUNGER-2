@@ -32,8 +32,11 @@ const setAvailability = async (user, { isAvailable }) => {
     // Going offline in the middle of a delivery would freeze the customer's tracking
     if (!isAvailable) {
         const current = await riderRepository.getRider(user._id);
-        if (current && (await riderRepository.hasOpenDelivery(current._id))) {
-            throw new AppError('Finish your current delivery before going offline', 409);
+        if (current) {
+            await riderRepository.cleanupOrphanedOpenDeliveries(current._id);
+            if (await riderRepository.hasOpenDelivery(current._id)) {
+                throw new AppError('Finish your current delivery before going offline', 409);
+            }
         }
     }
     const rider = await riderRepository.setAvailability(user._id, isAvailable);
@@ -102,6 +105,10 @@ const releaseOrder = async (user, orderNumber) => {
 
     const released = await riderRepository.releaseOrder(rider._id, orderNumber);
     if (!released) {
+        const cleaned = await riderRepository.cleanupOrphanedOpenDeliveries(rider._id);
+        if (cleaned > 0) {
+            return { orderNumber, status: 'released' };
+        }
         throw new AppError('Order not found, or it is already picked up and cannot be released', 404);
     }
 

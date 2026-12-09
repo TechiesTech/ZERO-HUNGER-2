@@ -1,5 +1,6 @@
 import * as paymentService from '../services/paymentService.js';
 import * as orderService from '../services/orderService.js';
+import * as receiptService from '../services/receiptService.js';
 
 const createRazorpayOrder = async (req, res, next) => {
   try {
@@ -22,8 +23,22 @@ const verifyPayment = async (req, res, next) => {
       req.user._id
     );
     const payment = await paymentService.savePayment(orderId, paymentData);
-    await orderService.completeOrderPayment(orderId, req.user._id, payment);
-    return res.status(200).json({ success: true, data: payment });
+    const order = await orderService.completeOrderPayment(orderId, req.user._id, payment);
+
+    let receiptEmail = {
+      receiptNumber: payment.receiptNumber,
+      emailStatus: 'failed',
+    };
+    try {
+      receiptEmail = await receiptService.sendReceiptEmail(order.orderNumber, req.user._id);
+    } catch (emailError) {
+      console.error('Payment confirmed but receipt email could not be processed:', {
+        orderNumber: order.orderNumber,
+        message: emailError instanceof Error ? emailError.message : 'Unknown receipt error',
+      });
+    }
+
+    return res.status(200).json({ success: true, data: payment, receiptEmail });
   } catch (error) {
     return next(error);
   }

@@ -125,6 +125,33 @@ const updateLocation = async (userId, latitude, longitude, heading) => {
 
 const hasOpenDelivery = async (riderId) => Boolean(await Delivery.exists({ riderId, isOpen: true }));
 
+const cleanupOrphanedOpenDeliveries = async (riderId) => {
+    const openDeliveries = await Delivery.find({ riderId, isOpen: true })
+        .select('orderId')
+        .lean();
+    if (openDeliveries.length === 0) return 0;
+
+    const orderIds = openDeliveries.map((delivery) => delivery.orderId);
+    const existingOrderIds = await Order.find({
+        _id: { $in: orderIds },
+        isDeleted: { $ne: true },
+    }).distinct('_id');
+    const existingIds = new Set(existingOrderIds.map(String));
+    const orphanedOrderIds = [...new Map(
+        openDeliveries
+            .filter((delivery) => !existingIds.has(String(delivery.orderId)))
+            .map((delivery) => [String(delivery.orderId), delivery.orderId])
+    ).values()];
+
+    if (orphanedOrderIds.length === 0) return 0;
+
+    const result = await Delivery.updateMany(
+        { riderId, isOpen: true, orderId: { $in: orphanedOrderIds } },
+        { $set: { status: 'cancelled', isOpen: false, releasedAt: new Date() } }
+    );
+    return result.modifiedCount;
+};
+
 const getAvailableOrders = async () => {
     return Order.aggregate([
         { $match: { customerMealStatus: 'readyforpickup', assignedRiderId: null, isDeleted: false } },
@@ -311,6 +338,10 @@ const releaseOrder = async (riderId, orderNumber) => {
 };
 
 const currentDelivery = async (userId) => {
+    const rider = await Rider.findOne({ userId }).select('_id').lean();
+    if (!rider) return null;
+    await cleanupOrphanedOpenDeliveries(rider._id);
+
     const [delivery] = await Rider.aggregate([
         // aggregate does not cast ids, so convert to ObjectId
         { $match: { userId: new mongoose.Types.ObjectId(userId) } },
@@ -327,6 +358,7 @@ const currentDelivery = async (userId) => {
         { $match: { delivery: { $exists: true } } },
         { $lookup: { from: 'orders', localField: 'delivery.orderId', foreignField: '_id', as: 'order' } },
         { $set: { order: { $arrayElemAt: ['$order', 0] } } },
+        { $match: { 'order._id': { $exists: true }, 'order.isDeleted': { $ne: true } } },
         ...addressStages('order.'),
         kitchenLookup('order.kitchenId'),
         {
@@ -552,6 +584,7 @@ export {
     setAvailability,
     updateLocation,
     hasOpenDelivery,
+    cleanupOrphanedOpenDeliveries,
     getAvailableOrders,
     acceptOrder,
     checkDeliveryOtp,

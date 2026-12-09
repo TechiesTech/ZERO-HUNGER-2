@@ -8,23 +8,27 @@ const storeOnlineStatus = (isOnline: boolean) => {
 };
 
 export const useOnlineToggle = () => {
-  const { isOnline, setIsOnline, activeDelivery, setAvailableOrders, setBannerMessage } = useRiderContext();
+  const { isOnline, setIsOnline, setActiveDelivery, setAvailableOrders, setBannerMessage } = useRiderContext();
   const [toggleLoading, setToggleLoading] = useState(false);
 
   const toggleOnline = async () => {
-    if (activeDelivery) {
-      setBannerMessage({
-        type: 'warning',
-        message: 'Cannot go offline while you have an active delivery!',
-      });
-      return;
-    }
-
     setToggleLoading(true);
     setBannerMessage(null);
 
     try {
       const nextState = !isOnline;
+      if (!nextState) {
+        const activeDelivery = await riderService.currentDelivery();
+        setActiveDelivery(activeDelivery);
+        if (activeDelivery) {
+          setBannerMessage({
+            type: 'warning',
+            message: 'Cannot go offline while you have an active delivery!',
+          });
+          return;
+        }
+      }
+
       await riderService.setAvailability(nextState);
       setIsOnline(nextState);
       storeOnlineStatus(nextState);

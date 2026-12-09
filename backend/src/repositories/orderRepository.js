@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Meal } from '../models/schemas/mealSchema.js';
 import { Order } from '../models/schemas/orderSchema.js';
 import { OrderItem } from '../models/schemas/orderItemSchema.js';
+import { User } from '../models/schemas/userSchema.js';
 
 const toId = (id) => new mongoose.Types.ObjectId(String(id));
 
@@ -98,6 +99,29 @@ const completeOrderPayment = (orderId, customerId, paymentId, paymentMethod) =>
 
 const getOrderItems = (orderId) =>
     OrderItem.find({ orderId }).select('productName quantity').lean();
+
+const getReceiptDetails = async (orderNumber, customerId) => {
+    const order = await Order.findOne({
+        orderNumber: String(orderNumber).trim().toUpperCase(),
+        customerId,
+        isDeleted: false,
+        paymentStatus: 'success',
+    })
+        .select('_id customerId paymentId orderNumber totalAmountInr sponsoredMealsCount createdAt')
+        .lean();
+
+    if (!order) return null;
+
+    const [customer, items] = await Promise.all([
+        User.findById(order.customerId).select('name email').lean(),
+        OrderItem.find({ orderId: order._id })
+            .select('productName quantity unitPriceInr totalPriceInr')
+            .sort({ createdAt: 1, _id: 1 })
+            .lean(),
+    ]);
+
+    return { order, customer, items };
+};
 
 // Orders of one customer with items and delivery address, newest first
 const getMyOrders = async (customerId, skip, limit) => {
@@ -457,4 +481,5 @@ export {
     getOrderForPayment,
     completeOrderPayment,
     getOrderItems,
+    getReceiptDetails,
 };

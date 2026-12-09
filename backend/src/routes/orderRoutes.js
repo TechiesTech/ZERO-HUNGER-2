@@ -30,6 +30,7 @@ import {
     reverseGeocodeLimiter,
     trackLiveOrderLimiter,
     updateOrderLimiter,
+    paymentReadLimiter,
 } from '../middleware/rateLimiter.js';
 
 const router = Router();
@@ -38,7 +39,7 @@ const router = Router();
 router.get('/checkoutDetails', authenticate, requireRoles('customer'), validate(checkoutDetailsSchema, 'query'), getCheckoutDetails);
 router.post('/createOrder', createOrderLimiter, authenticate, requireRoles('customer'), validate(createOrderSchema), createOrder);
 router.get('/getMyOrders', authenticate, requireRoles('customer'), validate(getMyOrdersSchema, 'query'), getMyOrders);
-router.get('/getReceipt/:orderNumber', authenticate, requireRoles('customer'), validate(orderNumberParamSchema, 'params'), getReceipt);
+router.get('/getReceipt/:orderNumber', authenticate, requireRoles('customer'), paymentReadLimiter, validate(orderNumberParamSchema, 'params'), getReceipt);
 router.get('/trackLiveOrder/:orderNumber', trackLiveOrderLimiter, authenticate, requireRoles('customer'), validate(orderNumberParamSchema, 'params'), trackLiveOrder);
 router.patch('/updateDeliveryDetails/:orderNumber', updateOrderLimiter, authenticate, requireRoles('customer'), validate(orderNumberParamSchema, 'params'), validate(updateDeliveryDetailsSchema), updateDeliveryDetails);
 router.patch('/cancelOrder/:orderNumber', updateOrderLimiter, authenticate, requireRoles('customer'), validate(orderNumberParamSchema, 'params'), cancelOrder);
