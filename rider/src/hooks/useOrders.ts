@@ -46,6 +46,12 @@ export const useOrders = () => {
     }
   }, [user, setActiveDelivery]);
 
+  const refreshActiveDelivery = useCallback(async () => {
+    const active = await riderService.currentDelivery();
+    setActiveDelivery(active);
+    return active;
+  }, [setActiveDelivery]);
+
   // Update refs with latest functions
   useEffect(() => {
     checkActiveDeliveryRef.current = checkActiveDelivery;
@@ -168,5 +174,6 @@ export const useOrders = () => {
     releaseOrder,
     markPickedUp,
     markDelivered,
+    refreshActiveDelivery,
   };
 };

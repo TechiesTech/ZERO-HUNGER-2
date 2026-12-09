@@ -42,6 +42,7 @@ export const RiderDashboard: React.FC = () => {
     releaseOrder,
     markPickedUp: markOrderPickedUp,
     markDelivered,
+    refreshActiveDelivery,
   } = useOrders();
   const { lastCoords, gpsError } = useRiderLocation({
     isOnline,
@@ -138,13 +139,16 @@ export const RiderDashboard: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    if (activeDelivery) {
-      setBannerMessage({ type: 'warning', message: 'Finish active delivery before logging out' });
-      return;
-    }
     setIsLoggingOut(true);
     try {
+      const currentDelivery = await refreshActiveDelivery();
+      if (currentDelivery) {
+        setBannerMessage({ type: 'warning', message: 'Finish active delivery before logging out' });
+        return;
+      }
       await logout();
+    } catch (err: any) {
+      setBannerMessage({ type: 'error', message: err.message || 'Could not verify the active delivery before logging out.' });
     } finally {
       setIsLoggingOut(false);
     }
